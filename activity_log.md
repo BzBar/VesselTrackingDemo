@@ -2,23 +2,22 @@
 
 Snapshot of progress, decisions and open items. Plan: [SPEC.md](SPEC.md). Tickets and execution order: [docs/tickets/README.md](docs/tickets/README.md).
 
-_Last updated: 2026-12-05, after T-109 (`713c73d`) on branch `develop`, pushed to `origin` (github.com/BzBar/VesselTrackingDemo)._
+_Last updated: 2026-12-05, after T-110 (`9497ddf`) on branch `develop`, pushed to `origin` (github.com/BzBar/VesselTrackingDemo). Phase C1 complete._
 
 ## 1. Status at a glance
 
 | Track | Phase | Tickets | Status |
 |---|---|---|---|
 | Core | C0 Foundation | T-001 – T-007 | ✅ Done |
-| Core | C1 Backend core | T-101 – T-109 | ✅ Done (9/10) |
-| Core | C1 Backend core | T-110 web auth client | ⏭ Next |
-| Core | C2 Map/UI | T-301 – T-304 | Not started |
+| Core | C1 Backend core | T-101 – T-110 | ✅ Done (10/10) |
+| Core | C2 Map/UI | T-301 – T-304 | ⏭ Next |
 | Core | C3 Live data | T-201 – T-208, T-305 – T-308 | Not started |
 | Enterprise | E1 – E3 | T-401 – T-408 | Not started (blocked on open questions Q1–Q7) |
 
 Quality gate at the last commit: `make lint typecheck test` is green.
-- pytest: 633 passed (including testcontainers PostGIS and Redis integration tests)
-- Vitest: 158 passed
-- Coverage: `vtc_api` 90%, `vtc_domain` 99%
+- pytest: 639 passed (including testcontainers PostGIS and Redis integration tests)
+- Vitest: 172 passed
+- Coverage: `vtc_api` 91%, `vtc_domain` 99%
 - mypy --strict, ruff, ESLint, Prettier and tsc are clean
 
 ## 2. Completed tickets
@@ -41,6 +40,7 @@ Quality gate at the last commit: `make lint typecheck test` is green.
 | T-107 Weather proxies | `7d4ca18` | `/api/v1/weather/{wind,marine,radar}`; Redis cache + single-flight; validated upstream; legacy fallbacks | PASS |
 | T-108 ArcGIS/feed proxy | `d924a62` | `CA_BUNDLE`; ArcGIS probe/feature (strict raw-path check, server-side tokens, 2 MiB / 200k-position caps); `POST /sources/{id}/test` (https-only secrets, audited) | PASS after 1 fix |
 | T-109 Config CRUD | `713c73d` | Geofences (+ shapefile import with CPU/zip caps), bookmarks (personal/shared), GIS layers + bbox, basemaps (default per theme), sources CRUD (write-only secrets); all audited + `config.changed` | PASS after 1 fix |
+| T-110 Web auth client | `9497ddf` | Login page, typed OpenAPI client (CSRF, 401→login), permission-gated tabs, Users screen; web calls moved to `/api/v1`; **legacy server removed** | PASS after 1 fix |
 
 ## 3. Decisions made (by the user)
 
@@ -66,8 +66,9 @@ Quality gate at the last commit: `make lint typecheck test` is green.
 | T-108 | ArcGIS token header vs `?token=`, strict service-name pattern: verify against the real internal server | T-407 |
 | T-108 | Permission for writing `data_sources.endpoint_url` | Done in T-109 (`data_sources:manage`) |
 | T-109 | `config.changed` is fire-and-forget: worker must reload on start and on a timer | T-208 |
-| T-108 | Source-test sample is snake_case; web must adapt | T-110 |
-| T-107 | Web still calls legacy weather routes until the authenticated web client exists | T-110 |
+| T-108 | Source-test sample is snake_case; web must adapt | Done in T-110 |
+| T-110 | Demo AIS feed is a dev-only stand-in at `/api/v1/feeds/demo-ais` | T-202 |
+| T-107 | Web still calls legacy weather routes until the authenticated web client exists | Done in T-110 |
 
 ## 5. Open Low audit findings (not fixed, by the one-fix-round rule)
 
@@ -113,6 +114,8 @@ Suggestion: schedule one "hardening sweep" ticket before Core done (T-308) to cl
   - Secrets are in `infra/compose/.env`: gitignored, chmod 600, never commit.
   - `make up` generates `VTC_APP_DB_PASSWORD` if it is missing.
 - **First admin:** `docker compose -f infra/compose/compose.yml -f infra/compose/compose.dev.yml --env-file infra/compose/.env exec fastapi vtc-admin create-admin --email you@example.com`. The password is read from the prompt.
+- **Test accounts (one per role):** `infra/compose/.env.test-users` (gitignored, chmod 600): `admin@`, `viewer@`, `dispatcher@`, `gis-admin@vtc.test`.
+- **Legacy server:** removed in T-110; `make dev` runs uvicorn (reload) + Vite.
 - **Dev DB leftovers:** smoke-test users from T-103 to T-107 (`smoke-*@vtc.local`, `smoke-t107@vtc.test`).
 
 ## 7. Not yet verified
@@ -124,6 +127,6 @@ Suggestion: schedule one "hardening sweep" ticket before Core done (T-308) to cl
 
 ## 8. Next steps
 
-1. **T-110:** Web auth client (login page, CSRF, `/api/v1` client). Then move the web weather calls to `/api/v1`.
+1. **Manual browser walkthrough (user):** test accounts per role are in `infra/compose/.env.test-users` (gitignored).
 2. **C2 map/UI:** T-301 → T-304.
 3. **C3 live data:** T-201 → T-208, T-306, T-305, T-307, T-308. Core done = a demo on the development profile.
