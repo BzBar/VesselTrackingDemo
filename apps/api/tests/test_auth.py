@@ -330,6 +330,8 @@ def test_no_http_path_creates_users_without_an_admin() -> None:
         "/api/v1/users/{user_id}": "users:manage",
         "/api/v1/users/{user_id}/roles": "users:manage",
         "/api/v1/users/{user_id}/erase": "users:manage",
+        "/api/v1/gis/arcgis/probe": "gis:manage",
+        "/api/v1/sources/{source_id}/test": "data_sources:manage",
     }
 
 

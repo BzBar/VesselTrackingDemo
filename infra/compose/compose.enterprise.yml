@@ -19,9 +19,9 @@ services:
   fastapi:
     environment: *enterprise-env
     # Placeholder (T-408): trust the internal CA for outbound calls (ArcGIS, receivers).
+    # safe_fetch ignores SSL_CERT_FILE; set CA_BUNDLE=/etc/ssl/certs/internal-ca.pem in .env.
     # volumes:
     #   - ${INTERNAL_CA_BUNDLE}:/etc/ssl/certs/internal-ca.pem:ro
-    # environment: SSL_CERT_FILE=/etc/ssl/certs/internal-ca.pem
 
   worker:
     environment: *enterprise-env

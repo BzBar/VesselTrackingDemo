@@ -55,6 +55,15 @@ Outbound (T-106): server-side HTTP goes through `vtc_api.net.safe_fetch` only. A
 `EGRESS_ALLOWLIST` (exact or `*.suffix`, dev default: Open-Meteo/RainViewer/OpenSky/adsb.lol) or on
 `INTERNAL_ALLOWLIST` (`host:port`, empty by default); every DNS answer is checked and the request is pinned to it.
 With `HTTPS_PROXY`, internet hosts go via the proxy, which then does the IP pinning; internal hosts never do.
+`CA_BUNDLE` (PEM path, checked at startup) adds an internal CA to the trusted roots; `SSL_CERT_FILE` is ignored.
+
+ArcGIS and source test (T-108): `POST /api/v1/gis/arcgis/probe` (`{"url": ...}`) and
+`GET /api/v1/gis/arcgis/feature?url=...` (GIS Admin) accept ArcGIS REST MapServer/FeatureServer URLs only;
+the feature query is forced to `f=geojson&outSR=4326`, at most 500 features, scalar properties only.
+ArcGIS tokens live server-side in `ARCGIS_TOKENS` (JSON `{"host": "token"}`, sent as `X-Esri-Authorization`);
+a URL carrying `token=` is refused. `POST /api/v1/sources/{id}/test` (System Admin) decrypts the source's
+stored credential with `SECRETS_KEY`, calls it, and returns a count plus 3 normalised tracks; never the
+secret or raw upstream body. Upstream failures answer 422 (URL not allowed), 502 or 504 with an error code.
 
 Weather (T-107): `GET /api/v1/weather/{wind,marine,radar}` (map view permission) return the legacy payloads
 from Open-Meteo/RainViewer via `safe_fetch`, cached in Redis (live 10 min, fallback 1 min, one upstream call

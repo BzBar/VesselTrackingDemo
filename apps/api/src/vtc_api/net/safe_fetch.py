@@ -9,12 +9,17 @@ With HTTPS_PROXY set, internet hosts go through the proxy by name: the allowlist
 local DNS answer are still checked, but IP pinning is delegated to the proxy. Internal hosts
 never use the proxy. Header size is bounded by h11 (100 KiB per incomplete event).
 
+CA_BUNDLE (PEM file) adds an internal CA, e.g. for internal ArcGIS or a TLS-inspecting proxy, to
+httpx's default trust store; hostname checks stay on.
+
 Usable without the API's secrets: the worker builds `EgressSettings()` on its own.
 """
 
 import asyncio
+import functools
 import ipaddress
 import socket
+import ssl
 import zlib
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
@@ -23,7 +28,7 @@ from typing import Annotated
 
 import httpx
 import structlog
-from pydantic import field_validator
+from pydantic import FilePath, field_validator
 from pydantic_settings import BaseSettings, NoDecode
 
 log = structlog.get_logger("vtc_api.net")
@@ -39,7 +44,7 @@ NAT64 = ipaddress.ip_network("64:ff9b::/96")
 REDIRECT_CODES = {301, 302, 303, 307, 308}
 # One coding at most: stacked codings let a tiny body explode past max_bytes in one step.
 DECODERS = {"gzip": 16 + zlib.MAX_WBITS, "x-gzip": 16 + zlib.MAX_WBITS, "deflate": zlib.MAX_WBITS}
-CREDENTIAL_HEADERS = ("authorization", "cookie", "proxy-authorization")
+CREDENTIAL_HEADERS = ("authorization", "cookie", "proxy-authorization", "x-esri-authorization")
 DEV_EGRESS = (
     "api.open-meteo.com,marine-api.open-meteo.com,api.rainviewer.com,"
     "tilecache.rainviewer.com,opensky-network.org,auth.opensky-network.org,api.adsb.lol"
@@ -92,6 +97,22 @@ class EgressSettings(BaseSettings):
     egress_allowlist: CommaList = DEV_EGRESS.split(",")  # exact host or *.suffix
     internal_allowlist: CommaList = []  # host:port, allowed even though private
     https_proxy: str | None = None
+    ca_bundle: FilePath | None = None  # must exist at startup
+
+    @field_validator("ca_bundle", mode="before")
+    @classmethod
+    def empty_is_none(cls, v: object) -> object:
+        return v or None  # compose passes "" when unset
+
+    @field_validator("ca_bundle")
+    @classmethod
+    def ca_bundle_loads(cls, v: FilePath | None) -> FilePath | None:
+        try:
+            if v:
+                _ssl_context(str(v))
+        except ssl.SSLError:
+            raise ValueError("must be a PEM file of CA certificates") from None
+        return v
 
     @field_validator("egress_allowlist", "internal_allowlist", mode="before")
     @classmethod
@@ -126,6 +147,13 @@ class EgressSettings(BaseSettings):
         if v and not v.startswith(("http://", "https://")):
             raise ValueError("must be an http:// or https:// proxy URL")
         return v or None
+
+
+@functools.cache
+def _ssl_context(ca_bundle: str) -> ssl.SSLContext:
+    ctx = httpx.create_ssl_context(trust_env=False)  # httpx default trust (certifi)
+    ctx.load_verify_locations(cafile=ca_bundle)
+    return ctx
 
 
 async def system_resolve(host: str, port: int) -> list[str]:
@@ -265,7 +293,10 @@ async def _fetch(
         else:
             send_headers.pop("Host", None)
         # One client per hop: no pooled connection is reused for a different host name.
-        hop_transport = transport or httpx.AsyncHTTPTransport(proxy=proxy, trust_env=False)
+        verify = _ssl_context(str(settings.ca_bundle)) if settings.ca_bundle else True
+        hop_transport = transport or httpx.AsyncHTTPTransport(
+            proxy=proxy, trust_env=False, verify=verify
+        )
         async with (
             httpx.AsyncClient(transport=hop_transport, timeout=timeout, trust_env=False) as client,
             client.stream("GET", request_url, headers=send_headers, extensions=extensions) as resp,

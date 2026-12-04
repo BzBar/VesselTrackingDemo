@@ -100,6 +100,9 @@ def test_every_api_route_declares_access() -> None:
         ("GET", "/api/v1/weather/wind"): "map:view",
         ("GET", "/api/v1/weather/marine"): "map:view",
         ("GET", "/api/v1/weather/radar"): "map:view",
+        ("POST", "/api/v1/gis/arcgis/probe"): "gis:manage",
+        ("GET", "/api/v1/gis/arcgis/feature"): "gis:manage",
+        ("POST", "/api/v1/sources/{source_id}/test"): "data_sources:manage",
     }
 
 

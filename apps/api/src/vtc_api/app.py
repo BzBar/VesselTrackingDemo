@@ -23,9 +23,10 @@ from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from vtc_api import audit_view, auth, rbac, users, weather
+from vtc_api import audit_view, auth, gis, rbac, sources, users, weather
 from vtc_api.audit import audit
 from vtc_api.net.safe_fetch import EgressSettings, safe_fetch
+from vtc_api.net.upstream import UpstreamError
 from vtc_api.settings import Settings
 
 Probe = Callable[[], Awaitable[None]]
@@ -60,6 +61,8 @@ api_v1.include_router(auth.router)
 api_v1.include_router(users.router)
 api_v1.include_router(audit_view.router)
 api_v1.include_router(weather.router)
+api_v1.include_router(gis.router)
+api_v1.include_router(sources.router)
 
 
 def configure_logging() -> None:
@@ -77,9 +80,9 @@ def configure_logging() -> None:
 
 
 def error_response(
-    status: int, message: str, headers: Mapping[str, str] | None = None
+    status: int, message: str, headers: Mapping[str, str] | None = None, code: str | None = None
 ) -> JSONResponse:
-    code = ERROR_CODES.get(status) or HTTPStatus(status).phrase.lower().replace(" ", "_")
+    code = code or ERROR_CODES.get(status) or HTTPStatus(status).phrase.lower().replace(" ", "_")
     request_id = structlog.contextvars.get_contextvars().get("request_id")
     body = {"error": {"code": code, "message": message, "request_id": request_id}}
     return JSONResponse(body, status_code=status, headers=headers)
@@ -256,6 +259,10 @@ def create_app(settings: Settings, probes: Mapping[str, Probe] | None = None) ->
     @app.exception_handler(HTTPException)
     async def http_error(_: Request, exc: HTTPException) -> JSONResponse:
         return error_response(exc.status_code, str(exc.detail), headers=exc.headers)
+
+    @app.exception_handler(UpstreamError)
+    async def upstream_error(_: Request, exc: UpstreamError) -> JSONResponse:
+        return error_response(exc.status, exc.message, code=exc.code)
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:

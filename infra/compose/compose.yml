@@ -18,6 +18,8 @@ x-app-env: &app-env # SPEC §6.5, shared by api and worker
   EGRESS_ALLOWLIST: ${EGRESS_ALLOWLIST:-}
   INTERNAL_ALLOWLIST: ${INTERNAL_ALLOWLIST:-}
   HTTPS_PROXY: ${HTTPS_PROXY:-}
+  CA_BUNDLE: ${CA_BUNDLE:-} # PEM path inside the container (internal CA for outbound TLS)
+  ARCGIS_TOKENS: ${ARCGIS_TOKENS:-} # JSON {"host": "token"}, sent only to that ArcGIS host
   FEATURE_SIMULATOR: ${FEATURE_SIMULATOR:-false}
   TRAIL_MINUTES: ${TRAIL_MINUTES:-30}
   OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}

@@ -1,15 +1,22 @@
 """SSRF-safe outbound client (T-106, SPEC §5.3 safe_fetch, §5.8 outbound)."""
 
 import asyncio
+import datetime
 import gzip
+import ssl
 import threading
 import tracemalloc
 import zlib
 from collections.abc import Callable, Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 import httpx
 import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 from pydantic import ValidationError
 from structlog.testing import capture_logs
 from vtc_api.net.safe_fetch import (
@@ -542,3 +549,104 @@ async def test_unlisted_local_server_is_blocked(server: tuple[str, EgressSetting
     with pytest.raises(SafeFetchError) as err:
         await safe_fetch(f"{base}/ok", settings=cfg(egress="", internal=""))
     assert err.value.code is ErrorCode.HOST_NOT_ALLOWED
+
+
+# --- TLS: ca_bundle verifies an internal CA (real handshake on a local server). ---
+
+
+@pytest.fixture(scope="module")
+def tls_server(tmp_path_factory: pytest.TempPathFactory) -> Iterator[tuple[int, Path]]:
+    """HTTPS server on 127.0.0.1 with a cert for gis.corp.test signed by a fresh CA.
+    Yields (port, CA bundle path)."""
+    tmp = tmp_path_factory.mktemp("tls")
+    now = datetime.datetime.now(datetime.UTC)
+    ca_key, leaf_key = (
+        ec.generate_private_key(ec.SECP256R1()),
+        ec.generate_private_key(ec.SECP256R1()),
+    )
+    ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Test Internal CA")])
+    ca = (
+        x509.CertificateBuilder()
+        .subject_name(ca_name)
+        .issuer_name(ca_name)
+        .public_key(ca_key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - datetime.timedelta(minutes=1))
+        .not_valid_after(now + datetime.timedelta(hours=1))
+        .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+        .add_extension(
+            x509.KeyUsage(False, False, False, False, False, True, True, False, False),
+            critical=True,
+        )
+        .add_extension(x509.SubjectKeyIdentifier.from_public_key(ca_key.public_key()), False)
+        .sign(ca_key, hashes.SHA256())
+    )
+    leaf = (
+        x509.CertificateBuilder()
+        .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "gis.corp.test")]))
+        .issuer_name(ca_name)
+        .public_key(leaf_key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - datetime.timedelta(minutes=1))
+        .not_valid_after(now + datetime.timedelta(hours=1))
+        .add_extension(x509.SubjectAlternativeName([x509.DNSName("gis.corp.test")]), False)
+        .add_extension(
+            x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_key.public_key()), False
+        )
+        .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), False)
+        .sign(ca_key, hashes.SHA256())
+    )
+    pem = serialization.Encoding.PEM
+    (tmp / "ca.pem").write_bytes(ca.public_bytes(pem))
+    (tmp / "leaf.pem").write_bytes(leaf.public_bytes(pem))
+    (tmp / "leaf.key").write_bytes(
+        leaf_key.private_bytes(pem, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
+    )
+    ctx = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+    ctx.load_cert_chain(tmp / "leaf.pem", tmp / "leaf.key")
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    httpd.socket = ctx.wrap_socket(httpd.socket, server_side=True)
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    yield httpd.server_address[1], tmp / "ca.pem"
+    httpd.shutdown()
+    httpd.server_close()
+
+
+async def _tls_get(port: int, host: str, ca_bundle: Path | None) -> SafeResponse:
+    settings = EgressSettings(
+        egress_allowlist="",  # type: ignore[arg-type]
+        internal_allowlist=f"{host}:{port}",  # type: ignore[arg-type]
+        ca_bundle=ca_bundle,
+    )
+    resolver, _ = dns(["127.0.0.1"])
+    return await safe_fetch(f"https://{host}:{port}/ok", settings=settings, resolver=resolver)
+
+
+async def test_ca_bundle_verifies_internal_ca(tls_server: tuple[int, Path]) -> None:
+    port, ca = tls_server
+    resp = await _tls_get(port, "gis.corp.test", ca)
+    assert (resp.status_code, resp.content) == (200, b"ok")
+
+
+async def test_internal_ca_untrusted_without_ca_bundle(tls_server: tuple[int, Path]) -> None:
+    port, _ = tls_server
+    with pytest.raises(SafeFetchError) as err:
+        await _tls_get(port, "gis.corp.test", None)
+    assert err.value.code is ErrorCode.UPSTREAM_ERROR
+
+
+async def test_ca_bundle_still_checks_hostname(tls_server: tuple[int, Path]) -> None:
+    port, ca = tls_server
+    with pytest.raises(SafeFetchError) as err:
+        await _tls_get(port, "other.corp.test", ca)  # pinned to the same IP, wrong name
+    assert err.value.code is ErrorCode.UPSTREAM_ERROR
+
+
+def test_ca_bundle_must_exist(tmp_path: Path) -> None:
+    with pytest.raises(ValidationError):
+        EgressSettings(ca_bundle=tmp_path / "missing.pem")
+    (tmp_path / "junk.pem").write_text("not a certificate")
+    with pytest.raises(ValidationError):
+        EgressSettings(ca_bundle=tmp_path / "junk.pem")
+    assert EgressSettings(ca_bundle="").ca_bundle is None  # type: ignore[arg-type]  # compose passes empty when unset

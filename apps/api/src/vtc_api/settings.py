@@ -1,6 +1,7 @@
 """Environment config (SPEC §6.5). Invalid or missing values stop the process at start (gap G2)."""
 
 import base64
+import json
 import re
 import sys
 from typing import Annotated, Literal, NamedTuple, Self
@@ -71,6 +72,9 @@ class Settings(BaseSettings):
     weather_lon_max: float = Field(default=105.5, ge=-180, le=180)
     weather_grid_cols: int = Field(default=7, ge=2, le=20)
     weather_grid_rows: int = Field(default=7, ge=2, le=20)
+    # ArcGIS tokens by host (T-108), JSON: {"gis.corp.internal": "<token>"}. Kept in env like the
+    # other secrets; sent upstream as X-Esri-Authorization to that host only, never to the browser.
+    arcgis_tokens: Annotated[dict[str, SecretStr], NoDecode] = {}
 
     @property
     def docs(self) -> bool:
@@ -88,6 +92,24 @@ class Settings(BaseSettings):
     @classmethod
     def split_commas(cls, v: object) -> object:
         return [p.strip() for p in v.split(",") if p.strip()] if isinstance(v, str) else v
+
+    @field_validator("arcgis_tokens", mode="before")
+    @classmethod
+    def tokens_json(cls, v: object) -> object:
+        if not isinstance(v, str):
+            return v
+        try:
+            return json.loads(v) if v.strip() else {}  # compose passes "" when unset
+        except ValueError:
+            raise ValueError('must be a JSON object: {"host": "token"}') from None
+
+    @field_validator("arcgis_tokens")
+    @classmethod
+    def token_hosts(cls, v: dict[str, SecretStr]) -> dict[str, SecretStr]:
+        hosts = {k.strip().lower().rstrip("."): t for k, t in v.items()}
+        if any(not h or not h.isascii() or ":" in h or "/" in h for h in hosts):
+            raise ValueError("keys must be ASCII host names (no scheme or port)")
+        return hosts
 
     @field_validator("session_secret")
     @classmethod
