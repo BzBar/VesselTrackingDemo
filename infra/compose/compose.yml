@@ -104,9 +104,8 @@ services:
       timeout: 3s
       retries: 3
 
-  # Opt-in (`--profile worker`) until T-201 gives vtc_worker an entrypoint; today it would exit at once.
+  # Ingest worker (T-201): adapters, config reload, daily alert purge. Runtime role only, never migrates.
   worker:
-    profiles: [worker]
     build:
       context: ../..
       dockerfile: infra/docker/python.Dockerfile
@@ -117,15 +116,22 @@ services:
     environment:
       <<: *app-env
     depends_on:
+      fastapi:
+        condition: service_healthy # migrations applied (fastapi runs them before serving)
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
     healthcheck:
-      # shortcut: import check only, replace with a liveness probe in T-201.
-      test: ['CMD', 'python', '-c', 'import vtc_worker']
+      # The reconcile loop touches this file every WORKER_RECONCILE_INTERVAL_S (default 30 s).
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os,sys,time; sys.exit(time.time() - os.path.getmtime('/tmp/vtc-worker.heartbeat') > 90)"
       interval: 30s
       timeout: 5s
+      start_period: 30s
       retries: 3
 
   postgres:

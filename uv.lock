@@ -1956,6 +1956,24 @@ requires-dist = [{ name = "pydantic", specifier = ">=2.14.4" }]
 name = "vtc-worker"
 version = "0.0.0"
 source = { editable = "apps/worker" }
+dependencies = [
+    { name = "pydantic-settings" },
+    { name = "redis" },
+    { name = "sqlalchemy", extra = ["asyncio"] },
+    { name = "structlog" },
+    { name = "vtc-api" },
+    { name = "vtc-domain" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "pydantic-settings", specifier = ">=2.16.4" },
+    { name = "redis", specifier = ">=8.2.0" },
+    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.1.9" },
+    { name = "structlog", specifier = ">=26.1.0" },
+    { name = "vtc-api", editable = "apps/api" },
+    { name = "vtc-domain", editable = "packages/vtc_domain" },
+]
 
 [[package]]
 name = "watchfiles"

@@ -24,6 +24,7 @@ See [SPEC.md](../../SPEC.md).
 
 ## Scope
 **In**
+- **Must do first (from T-201 audit):** give the worker its own minimal env in compose (DATABASE_URL, REDIS_URL, egress/internal allowlists, HTTPS_PROXY, CA_BUNDLE, APP_PROFILE; SECRETS_KEY only when T-205 needs it) instead of `*app-env`; set `stop_grace_period: 15s`
 - `simulator` adapter: seed fleet or N synthetic tracks, tick rate
 - Enabled only when `FEATURE_SIMULATOR=true`
 

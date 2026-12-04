@@ -117,8 +117,8 @@ make logs              # follow logs; `make down` stops (volumes are kept)
 
 The proxy (Nginx) terminates TLS and routes `/` to `web`; `/api/v1/`, `/healthz`, `/readyz` and `/ws` to
 `fastapi`; any other `/api/*` path is 404 (the legacy Express server is retired).
-Clients outside `ALLOWED_CIDRS` get 403; Host names outside `ALLOWED_HOSTS` are dropped. The `worker` service is opt-in
-(`docker compose ... --profile worker up`) until T-201.
+Clients outside `ALLOWED_CIDRS` get 403; Host names outside `ALLOWED_HOSTS` are dropped. The `worker` service runs
+the track adapters, reloads `data_sources` on `config.changed` and every 30 s, and purges expired alerts daily.
 
 `make up` runs `compose.yml` + `compose.dev.yml` (`APP_PROFILE=development`, simulator on, Mailpit UI on
 http://127.0.0.1:8025). `make up-enterprise` runs `compose.yml` + `compose.enterprise.yml` (`APP_PROFILE` and

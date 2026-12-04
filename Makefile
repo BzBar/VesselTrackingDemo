@@ -42,10 +42,11 @@ typecheck: ## mypy --strict and tsc --noEmit
 	$(PNPM) exec tsc --noEmit
 	$(PNPM) exec tsc -p apps/web --noEmit
 
-test: ## pytest incl. Docker integration tests (coverage: vtc_domain >= 90%, vtc_api >= 70%) and vitest
-	$(TEST_ENV) uv run pytest --cov=vtc_domain --cov=vtc_api --cov-report=term-missing
+test: ## pytest incl. Docker integration tests (coverage: vtc_domain >= 90%, vtc_api >= 70%, vtc_worker >= 80%) and vitest
+	$(TEST_ENV) uv run pytest --cov=vtc_domain --cov=vtc_api --cov=vtc_worker --cov-report=term-missing
 	uv run coverage report --include='*/vtc_domain/*' --fail-under=90 --format=total
 	uv run coverage report --include='*/vtc_api/*' --fail-under=70 --format=total
+	uv run coverage report --include='*/vtc_worker/*' --fail-under=80 --format=total
 	$(PNPM) --filter @vtc/web test
 
 test-unit: ## pytest without integration tests (no Docker), then vitest

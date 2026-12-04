@@ -1,0 +1,171 @@
+"""Worker runtime: supervisor + config reload + health + daily maintenance + graceful shutdown."""
+
+import asyncio
+import json
+import uuid
+from contextlib import suppress
+from datetime import UTC, date, datetime
+
+import structlog
+from redis.asyncio import Redis
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from vtc_api.crud import CHANNEL
+from vtc_api.db.maintenance import purge_expired_alerts
+from vtc_api.db.models import DataSource
+from vtc_api.net.safe_fetch import EgressSettings
+
+from vtc_worker.adapters import REGISTRY, Source, TrackAdapter, TrackQueue
+from vtc_worker.settings import WorkerSettings
+from vtc_worker.supervisor import Supervisor
+
+log = structlog.get_logger("vtc_worker")
+STATUS_CHANNEL = "source.status"
+LISTEN_RETRY_S = 5.0
+MAINTENANCE_CHECK_S = 3600.0  # hourly check; the Redis key makes it run once per UTC day
+SHUTDOWN_DRAIN_S = 5.0
+
+
+class Worker:
+    def __init__(
+        self,
+        settings: WorkerSettings,
+        egress: EgressSettings | None = None,
+        registry: dict[str, type[TrackAdapter]] = REGISTRY,
+    ) -> None:
+        self.settings = settings
+        self.heartbeat = settings.worker_heartbeat_file
+        self.engine = create_async_engine(settings.database_url.get_secret_value())
+        self.db = async_sessionmaker(self.engine, expire_on_commit=False)
+        self.redis = Redis.from_url(settings.redis_url.get_secret_value(), decode_responses=True)
+        self.queue = TrackQueue(settings.worker_queue_batches)
+        self.supervisor = Supervisor(registry, self.queue, self.report, egress=egress)
+        self.wake = asyncio.Event()
+        self.consumed = 0
+
+    async def run(self, stop: asyncio.Event) -> None:
+        """Until `stop` is set, then: stop adapters, drain the queue (bounded), close DB/Redis."""
+        self.heartbeat.unlink(missing_ok=True)
+        fusion = asyncio.create_task(self.fusion_stub())
+        loops = [
+            asyncio.create_task(c) for c in (self.reconcile_loop(), self.listen(), self.maintain())
+        ]
+        try:
+            await stop.wait()
+        finally:
+            log.info("worker_stopping")
+            for task in loops:
+                task.cancel()
+            await asyncio.gather(*loops, return_exceptions=True)
+            await self.supervisor.stop_all()
+            try:
+                await asyncio.wait_for(self.queue.join(), SHUTDOWN_DRAIN_S)
+            except TimeoutError:
+                log.warning("queue_not_drained", batches=self.queue.qsize())
+            fusion.cancel()
+            await asyncio.gather(fusion, return_exceptions=True)
+            await self.aclose()
+            log.info("worker_stopped", consumed=self.consumed, dropped=self.queue.dropped)
+
+    async def aclose(self) -> None:
+        await self.engine.dispose()
+        await self.redis.aclose()
+
+    async def load_sources(self) -> list[Source]:
+        async with self.db() as session:
+            rows = await session.scalars(select(DataSource).where(DataSource.enabled))
+            return [
+                Source(
+                    r.id,
+                    r.alias,
+                    r.adapter_kind,
+                    r.domain,
+                    r.endpoint_url,
+                    r.config,
+                    r.poll_interval_s,
+                    r.priority,
+                    r.secret_enc,
+                )  # fmt: skip
+                for r in rows
+            ]
+
+    async def reconcile_loop(self) -> None:
+        """Full reload on start, on every config.changed and every interval (pub/sub can drop)."""
+        while True:
+            self.wake.clear()
+            try:
+                await self.supervisor.reconcile(await self.load_sources())
+                log.info(
+                    "reconciled", running=len(self.supervisor.running), queued=self.queue.qsize(),
+                    consumed=self.consumed, dropped=self.queue.dropped,
+                )  # fmt: skip
+            except Exception:
+                log.exception("reconcile_failed")
+            self.heartbeat.touch()
+            with suppress(TimeoutError):
+                await asyncio.wait_for(self.wake.wait(), self.settings.worker_reconcile_interval_s)
+
+    async def listen(self) -> None:
+        """Any config.changed message triggers a reconcile (one SELECT; payload is not trusted)."""
+        while True:
+            try:
+                async with self.redis.pubsub() as pubsub:
+                    await pubsub.subscribe(CHANNEL)
+                    self.wake.set()  # catch up on anything missed while unsubscribed
+                    async for message in pubsub.listen():
+                        if message["type"] == "message":
+                            self.wake.set()
+            except Exception:
+                log.warning("config_listener_failed", retry_in=LISTEN_RETRY_S, exc_info=True)
+            await asyncio.sleep(LISTEN_RETRY_S)
+
+    async def report(
+        self, source_id: uuid.UUID, state: str, ok_at: datetime | None, error: str | None
+    ) -> None:
+        """Supervisor status sink: data_sources health columns + `source.status` pub/sub."""
+        if state != "stopped":
+            values: dict[str, object] = {"last_error": error}
+            if ok_at:
+                values["last_ok_at"] = ok_at
+            async with self.db() as session:
+                await session.execute(
+                    update(DataSource).where(DataSource.id == source_id).values(**values)
+                )
+                await session.commit()
+        status = {
+            "id": str(source_id), "state": state, "last_error": error,
+            "last_ok_at": ok_at.isoformat() if ok_at else None,
+        }  # fmt: skip
+        await self.redis.publish(STATUS_CHANNEL, json.dumps(status))
+
+    async def fusion_stub(self) -> None:
+        # shortcut: counts and discards batches, T-206 replaces this with fusion.
+        while True:
+            batch = await self.queue.get()
+            self.consumed += len(batch)
+            self.queue.task_done()
+
+    async def purge_once(self, day: date) -> int | None:
+        """Purge expired alerts (NFR-6) unless any worker already did it for `day`."""
+        key = f"vtc:maintenance:purge_expired_alerts:{day.isoformat()}"
+        if not await self.redis.set(key, "1", nx=True, ex=2 * 86400):
+            return None
+        try:
+            async with self.db() as session:
+                rows = await purge_expired_alerts(session)
+        except BaseException:
+            await self.redis.delete(key)  # let the next hourly check retry today
+            raise
+        log.info("alerts_purged", rows=rows, day=day.isoformat())
+        return rows
+
+    async def maintain(self) -> None:
+        log.info(
+            "maintenance_scheduled", job="purge_expired_alerts", check_every_s=MAINTENANCE_CHECK_S
+        )
+        while True:
+            try:
+                await self.purge_once(datetime.now(UTC).date())
+            except Exception:
+                log.exception("maintenance_failed")
+            await asyncio.sleep(MAINTENANCE_CHECK_S)

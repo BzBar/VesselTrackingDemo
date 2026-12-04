@@ -22,6 +22,7 @@ See [SPEC.md](../../SPEC.md).
 
 ## Scope
 **In**
+- **Must do first (from T-201 audit):** extend worker `safe_error` redaction beyond URLs (`bearer|token|key|secret|password` patterns, `user:pass@` with raw `@`) before real upstream errors are stored
 - `opensky` and `adsb_v2` adapters via `safe_fetch`; poll interval ≥ provider limit; 429 backoff
 - Off by default; System Admin toggles; optional auto-off after N minutes
 - Attribution exposed to the UI
