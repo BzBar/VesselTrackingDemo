@@ -1,0 +1,125 @@
+# Activity Log — Vessel Tracking Console (enterprise refactor)
+
+Snapshot of progress, decisions and open items. Plan: [SPEC.md](SPEC.md). Tickets and execution order: [docs/tickets/README.md](docs/tickets/README.md).
+
+_Last updated: 2026-12-04, after T-107 (`7d4ca18`) on branch `develop`._
+
+## 1. Status at a glance
+
+| Track | Phase | Tickets | Status |
+|---|---|---|---|
+| Core | C0 Foundation | T-001 – T-007 | ✅ Done |
+| Core | C1 Backend core | T-101 – T-107 | ✅ Done (7/10) |
+| Core | C1 Backend core | T-108 ArcGIS/feed proxy, T-109 config CRUD, T-110 web auth client | ⏭ Next |
+| Core | C2 Map/UI | T-301 – T-304 | Not started |
+| Core | C3 Live data | T-201 – T-208, T-305 – T-308 | Not started |
+| Enterprise | E1 – E3 | T-401 – T-408 | Not started (blocked on open questions Q1–Q7) |
+
+Quality gate at the last commit: `make lint typecheck test` is green.
+- pytest: 498 passed (including testcontainers PostGIS and Redis integration tests)
+- Vitest: 158 passed
+- Coverage: `vtc_api` 93%, `vtc_domain` 99%
+- mypy --strict, ruff, ESLint, Prettier and tsc are clean
+
+## 2. Completed tickets
+
+| Ticket | Commit | Summary | Audit |
+|---|---|---|---|
+| T-001 Repo hygiene | `03dd70c` | Renamed package; removed the AI Studio leftovers (`@google/genai`, `.aistudio`, `bun.lock`); new README and .env.example | n/a |
+| T-002 Monorepo scaffold | `2791538` | pnpm + uv workspaces, Makefile, ESLint/Prettier/ruff/mypy, pre-commit | n/a |
+| T-005 CI | `82abc4c` | GitHub Actions: python and web jobs, coverage gates | n/a |
+| T-003 Domain port | `a266c9f` | `vtc_domain`: spatial math, geofence engine, normalizers; shared JSON fixtures (Python = TS within 1e-9) | n/a |
+| T-004 Web move | `89c07ae` | SPA moved to `apps/web`; fonts self-hosted; legacy server is API-only | n/a |
+| T-006 Compose stack | `3bb97fd`, `41ba47c` | nginx TLS proxy (CIDR/host allowlist), web, legacy api, fastapi, PostGIS 16-3.5, Redis AOF; verified live | n/a |
+| T-101 FastAPI skeleton | `536cd68` | Settings, security headers/CSP, body limit, request id, `/healthz`, `/readyz` | PASS after 1 fix |
+| T-007 Profiles | `5c14b61` | `APP_PROFILE` + startup guards; `/api/v1/config/public`; dev/enterprise compose overlays; branch strategy | PASS after 1 fix |
+| T-102 DB schema | `938862f` | 13 tables + Alembic; append-only `audit_log` triggers; `purge_expired_alerts()`; dev seed | PASS after 1 fix |
+| T-103 Local auth | `9535f26` | argon2id; Redis sessions (256-bit, rotated, idle/absolute timeouts); CSRF; atomic lockout; `vtc-admin` CLI | PASS after 1 fix |
+| T-104 RBAC | `33cbcec` | 10 permissions × 4 roles; deny-by-default routes + CSRF middleware; roles read from DB per request; users API | PASS after 1 fix |
+| T-105 Audit log | `57fe9cd` | Same-transaction audit rows; `vtc_app` runtime DB role (no UPDATE/DELETE on audit); PDPA erase; audit viewer + safe CSV | PASS after 1 fix |
+| T-106 safe_fetch | `c0bd6bb` | SSRF-safe outbound client: vetted-IP connect, redirect re-checks, size and decompression caps, egress/internal allowlists | PASS after 1 fix |
+| T-107 Weather proxies | `7d4ca18` | `/api/v1/weather/{wind,marine,radar}`; Redis cache + single-flight; validated upstream; legacy fallbacks | PASS |
+
+## 3. Decisions made (by the user)
+
+| # | Decision | Where recorded |
+|---|---|---|
+| 1 | Under 2k tracks, about 100 accounts. Leaflet in development; the internal ArcGIS REST MapServer is the production basemap | SPEC §1, §9 |
+| 2 | Greenfield monorepo: Python FastAPI server, React/TS UI. Measure and coordinate tools stay in the browser | SPEC §5 |
+| 3 | No history/replay: keep only the latest position. Replay is a separate app | SPEC §6 (no positions table) |
+| 4 | Deployment: internal domain, VPN-only (MD laptop). The server may reach the internet through an allowlist | SPEC §5.8 |
+| 5 | One codebase + profiles. Branches `develop` → `enterprise_test` → `main` are for promotion only. Core track first on free data | SPEC §5.10, D11/D12; docs/branching.md |
+| 6 | Docker runtime: Rancher Desktop (free for commercial use), not OrbStack or Docker Desktop | dev machine |
+| 7 | Audit log: **nobody can delete or edit audit rows, not even System Admin**. Rows hold `user_id` only. PDPA erasure pseudonymises the `users` row. IPs are truncated | T-105 Decisions |
+| 8 | Alerts: resolved alerts are purged after 1 year. Open and acknowledged alerts are kept until resolved | T-102, T-105; daily job in T-201 |
+
+## 4. Follow-ups carried into later tickets
+
+| From | Item | Owner ticket |
+|---|---|---|
+| T-102 audit | Schedule `purge_expired_alerts()` daily | T-201 |
+| T-103 audit | CSRF deny-by-default; roles read from DB | Done in T-104 |
+| T-104 audit | WebSocket handshake: session auth + Origin allowlist; WebSocket version of `current_user` | T-207 |
+| T-106 audit | Optional `ca_bundle` setting so the internal ArcGIS CA can be verified | T-108 (must do first) |
+| T-107 | Web still calls legacy weather routes until the authenticated web client exists | T-110 |
+
+## 5. Open Low audit findings (not fixed, by the one-fix-round rule)
+
+Each ticket file has the full list under "Open audit findings". The main themes:
+
+- **Ops hardening:**
+  - Advisory lock for migrations when running multiple replicas (T-102).
+  - Production guard on `make db-downgrade` (T-102).
+  - `vtc_app` password rotation command (T-105).
+  - Explicit `EGRESS_ALLOWLIST` required in production (T-107).
+- **Auth polish:**
+  - `__Host-` cookie prefix (T-103).
+  - Break-glass unlock CLI against admin lockout DoS (T-103).
+  - Eager dummy hash (T-103).
+  - Explicit "authenticated" allowlist (T-104).
+  - Refuse catch-all mounts (T-104).
+- **Data and PDPA:**
+  - Clear roles and block re-activation for erased users (T-105).
+  - 6to4 IP truncation (T-105).
+  - Audit-viewer `?user=` alias (T-105).
+- **safe_fetch:**
+  - Try every vetted address (T-106/T-107).
+  - Raw deflate fallback (T-106).
+  - Error on truncated or multi-member gzip (T-106).
+  - Proxy README wording (T-106).
+- **Tests:**
+  - Geofence-radius and default-basemap constraints (T-102).
+  - Concurrent last-admin race (T-104).
+  - Role-list consistency (T-104).
+  - Shared fixtures in `conftest.py` (T-104).
+
+Suggestion: schedule one "hardening sweep" ticket before Core done (T-308) to close these.
+
+## 6. Environment notes
+
+- **Docker:** Rancher Desktop. CLI at `~/.rd/bin/docker`.
+- **PATH:** `export PATH="$HOME/.rd/bin:$HOME/.local/bin:$PATH"`.
+- **uv:** at `~/.local/bin`.
+- **pnpm:** via `corepack pnpm`.
+- **openssl:** the Intel Homebrew build is broken, so use `make certs OPENSSL=/usr/bin/openssl`.
+- **Local stack:**
+  - `make up`, then open https://localhost:8443 (self-signed dev cert).
+  - Secrets are in `infra/compose/.env`: gitignored, chmod 600, never commit.
+  - `make up` generates `VTC_APP_DB_PASSWORD` if it is missing.
+- **First admin:** `docker compose -f infra/compose/compose.yml -f infra/compose/compose.dev.yml --env-file infra/compose/.env exec fastapi vtc-admin create-admin --email you@example.com`. The password is read from the prompt.
+- **Dev DB leftovers:** smoke-test users from T-103 to T-107 (`smoke-*@vtc.local`, `smoke-t107@vtc.test`).
+
+## 7. Not yet verified
+
+- **CI on GitHub:** no remote is configured yet, so no workflow has run.
+- **Visual check of the UI:** the browser view (`make dev`, then http://localhost:5173) has not been checked.
+- **Enterprise overlay:** the enterprise compose overlay has not been run on a real host (T-408).
+- **Load:** no load test with 100 concurrent users yet (T-405).
+
+## 8. Next steps
+
+1. **T-108:** ArcGIS/feed proxy. Add the `ca_bundle` setting first.
+2. **T-109:** Config CRUD for geofences, layers, basemaps, bookmarks and facilities, with audit.
+3. **T-110:** Web auth client (login page, CSRF, `/api/v1` client). Then move the web weather calls to `/api/v1`.
+4. **C2 map/UI:** T-301 → T-304.
+5. **C3 live data:** T-201 → T-208, T-306, T-305, T-307, T-308. Core done = a demo on the development profile.
