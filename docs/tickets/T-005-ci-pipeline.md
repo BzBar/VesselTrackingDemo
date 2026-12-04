@@ -5,7 +5,7 @@
 | Track | core |
 | Phase | C0 Foundation |
 | Size | S (≤ 0.5 day) |
-| Status | todo |
+| Status | done |
 | Depends on | [T-002](T-002-monorepo-scaffold.md) |
 | Blocks | [T-007](T-007-env-profiles-branching.md) |
 | Agent | main agent |
