@@ -32,6 +32,12 @@ export ALLOWED_ORIGINS=http://localhost:5173 ALLOWED_HOSTS=localhost,127.0.0.1
 make dev-api           # uvicorn with reload on :${API_PORT:-8000}; docs at http://localhost:8000/api/docs
 ```
 
+Database: `make db-migrate` applies the Alembic migrations to `DATABASE_URL` (the compose `fastapi` service does
+this on start), `make db-seed` loads dev reference data (facilities, demo geofences, shared sector bookmarks,
+OSM/CARTO/Esri basemaps; refuses `APP_PROFILE=production`). `make db-downgrade` and `make db-revision MSG=...`
+roll back and autogenerate. Alerts resolved over 1 year ago are purged by `purge_expired_alerts()`; the worker
+(T-201) runs it daily. `audit_log` is append-only (UPDATE, DELETE and TRUNCATE are rejected). `make test` runs PostGIS integration tests in Docker; `make test-unit` skips them.
+
 `/healthz` is liveness; `/readyz` checks PostgreSQL and Redis (503 names the one that is down).
 `APP_PROFILE` (`development` | `enterprise_test` | `production`) adds HSTS outside development and hides the docs in production.
 

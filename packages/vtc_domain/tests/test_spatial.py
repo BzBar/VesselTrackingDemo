@@ -36,6 +36,7 @@ def test_every_fixture_file_is_consumed() -> None:
         "areas.json",
         "bearings.json",
         "coord_formats.json",
+        "dev_seed.json",  # vtc_api.db.seed, covered by apps/api/tests/test_db.py
         "distances.json",
         "geofence_scenarios.json",
         "geometry_centers.json",

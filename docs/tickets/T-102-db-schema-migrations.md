@@ -5,7 +5,7 @@
 | Track | core |
 | Phase | C1 Backend core |
 | Size | L (≤ 2 days) |
-| Status | todo |
+| Status | done (audit PASS) |
 | Depends on | [T-101](T-101-fastapi-skeleton.md) |
 | Blocks | [T-103](T-103-local-auth.md), [T-201](T-201-worker-adapter-framework.md) |
 | Agent | `coding-agent` |
@@ -33,8 +33,19 @@ See [SPEC.md](../../SPEC.md).
 - Any position history table
 
 ## Acceptance criteria
-- [ ] `make db-migrate` on an empty DB succeeds and is idempotent; downgrade works
-- [ ] Seed runs on a fresh DB
+- [x] `make db-migrate` on an empty DB succeeds and is idempotent; downgrade works
+- [x] Seed runs on a fresh DB
 
 ## Tests
 - testcontainers PostGIS: migrate up/down, insert, bbox query
+
+## Open audit findings (Low, not fixed per one-fix-round rule)
+- Migrations run on every fastapi start without a lock → second replica crash-loops on duplicate DDL; add `pg_advisory_xact_lock` in `migrate()`.
+- Migrations and app share one superuser role → T-105: separate `MIGRATION_DATABASE_URL` (owner) and restricted runtime role (otherwise the app can drop the audit trigger).
+- `make db-downgrade` (default `-1` = base on 0001) drops all tables incl. `audit_log` with no production guard.
+- No tests for `ck_geofences_geom_matches_radius` and the one-default-basemap partial unique index.
+- Never edit a released migration in place again (0001 was edited before release only).
+
+## Policy questions for the user (before T-105)
+- Open/acknowledged alerts are kept forever; only resolved alerts older than 1 year are purged.
+- Append-only `audit_log` stores emails/IPs that cannot be erased (PDPA erasure requests).

@@ -22,6 +22,11 @@ import type {
   TrackAsset,
   WindGridPayload,
 } from '../apps/web/src/types/tracking.ts';
+import {
+  INITIAL_GEOFENCES,
+  SECTOR_PRESETS,
+  THAILAND_FACILITIES,
+} from '../apps/web/src/data/thailandFleetSeed.ts';
 
 const OUT = new URL('../packages/fixtures/', import.meta.url);
 const write = (name: string, data: unknown): void => {
@@ -505,3 +510,14 @@ writeFileSync(
   JSON.stringify({ assets: ASSETS, scenarios: scenarioCases }, null, 2) + '\n',
 );
 console.log(`geofence_scenarios.json: ${scenarioCases.length} cases`);
+
+// Dev DB seed (make db-seed, vtc_api.db.seed): demo reference data only, no fleet or users.
+writeFileSync(
+  new URL('dev_seed.json', OUT),
+  JSON.stringify(
+    { facilities: THAILAND_FACILITIES, geofences: INITIAL_GEOFENCES, sectors: SECTOR_PRESETS },
+    null,
+    2,
+  ) + '\n',
+);
+console.log('dev_seed.json: written');

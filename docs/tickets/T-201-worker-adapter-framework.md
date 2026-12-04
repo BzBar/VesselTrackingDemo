@@ -26,6 +26,7 @@ See [SPEC.md](../../SPEC.md).
 - In-process queue to fusion (bounded, backpressure)
 - Per-source health → `data_sources.last_ok_at/last_error` + `source.status` pub/sub
 - Graceful shutdown (SIGTERM)
+- Daily maintenance job: call `purge_expired_alerts()` (from T-102) once a day (NFR-6 alerts retention); log/metric rows purged; single-run guard via Redis or PG advisory lock
 
 **Out**
 - Concrete adapters (T-202–T-205)
@@ -34,6 +35,7 @@ See [SPEC.md](../../SPEC.md).
 ## Acceptance criteria
 - [ ] Toggling a source starts/stops its adapter within 10 s
 - [ ] A crashing adapter does not affect others
+- [ ] Alert retention purge runs daily and is covered by a test
 
 ## Tests
 - Unit with fake adapters; integration with Redis + PG

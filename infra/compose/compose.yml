@@ -93,18 +93,16 @@ services:
       args:
         PACKAGE: vtc-api
     restart: unless-stopped
+    # Migrations (T-102) run first; a failed migration stops the container before it serves.
     # Access lines come from the app's structlog JSON log (with request id), not uvicorn.
     # Trust X-Forwarded-* from any peer: only the proxy can reach this port (no published port).
     command:
-      - uvicorn
-      - vtc_api.main:app
-      - --host
-      - 0.0.0.0
-      - --port
-      - '8000'
-      - --no-access-log
-      - --forwarded-allow-ips
-      - '*'
+      - sh
+      - -c
+      - >-
+        python -m vtc_api.db upgrade head &&
+        exec uvicorn vtc_api.main:app --host 0.0.0.0 --port 8000
+        --no-access-log --forwarded-allow-ips '*'
     environment:
       <<: *app-env
       API_PORT: '8000'
