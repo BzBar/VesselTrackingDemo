@@ -1,0 +1,660 @@
+[
+  {
+    "name": "square inside",
+    "geometry": {
+      "kind": "polygon",
+      "rings": [
+        [
+          [
+            10,
+            101
+          ],
+          [
+            10,
+            102
+          ],
+          [
+            11,
+            102
+          ],
+          [
+            11,
+            101
+          ]
+        ]
+      ]
+    },
+    "lat": 10.5,
+    "lon": 101.5,
+    "inside": true
+  },
+  {
+    "name": "square outside",
+    "geometry": {
+      "kind": "polygon",
+      "rings": [
+        [
+          [
+            10,
+            101
+          ],
+          [
+            10,
+            102
+          ],
+          [
+            11,
+            102
+          ],
+          [
+            11,
+            101
+          ]
+        ]
+      ]
+    },
+    "lat": 9.5,
+    "lon": 101.5,
+    "inside": false
+  },
+  {
+    "name": "square on south edge",
+    "geometry": {
+      "kind": "polygon",
+      "rings": [
+        [
+          [
+            10,
+            101
+          ],
+          [
+            10,
+            102
+          ],
+          [
+            11,
+            102
+          ],
+          [
+            11,
+            101
+          ]
+        ]
+      ]
+    },
+    "lat": 10,
+    "lon": 101.5,
+    "inside": true
+  },
+  {
+    "name": "square on north edge",
+    "geometry": {
+      "kind": "polygon",
+      "rings": [
+        [
+          [
+            10,
+            101
+          ],
+          [
+            10,
+            102
+          ],
+          [
+            11,
+            102
+          ],
+          [
+            11,
+            101
+          ]
+        ]
+      ]
+    },
+    "lat": 11,
+    "lon": 101.5,
+    "inside": false
+  },
+  {
+    "name": "square on west edge",
+    "geometry": {
+      "kind": "polygon",
+      "rings": [
+        [
+          [
+            10,
+            101
+          ],
+          [
+            10,
+            102
+          ],
+          [
+            11,
+            102
+          ],
+          [
+            11,
+            101
+          ]
+        ]
+      ]
+    },
+    "lat": 10.5,
+    "lon": 101,
+    "inside": true
+  },
+  {
+    "name": "square on east edge",
+    "geometry": {
+      "kind": "polygon",
+      "rings": [
+        [
+          [
+            10,
+            101
+          ],
+          [
+            10,
+            102
+          ],
+          [
+            11,
+            102
+          ],
+          [
+            11,
+            101
+          ]
+        ]
+      ]
+    },
+    "lat": 10.5,
+    "lon": 102,
+    "inside": false
+  },
+  {
+    "name": "square on SW vertex",
+    "geometry": {
+      "kind": "polygon",
+      "rings": [
+        [
+          [
+            10,
+            101
+          ],
+          [
+            10,
+            102
+          ],
+          [
+            11,
+            102
+          ],
+          [
+            11,
+            101
+          ]
+        ]
+      ]
+    },
+    "lat": 10,
+    "lon": 101,
+    "inside": true
+  },
+  {
+    "name": "square on NE vertex",
+    "geometry": {
+      "kind": "polygon",
+      "rings": [
+        [
+          [
+            10,
+            101
+          ],
+          [
+            10,
+            102
+          ],
+          [
+            11,
+            102
+          ],
+          [
+            11,
+            101
+          ]
+        ]
+      ]
+    },
+    "lat": 11,
+    "lon": 102,
+    "inside": false
+  },
+  {
+    "name": "hole inside outer outside hole",
+    "geometry": {
+      "kind": "polygon",
+      "rings": [
+        [
+          [
+            10,
+            101
+          ],
+          [
+            10,
+            102
+          ],
+          [
+            11,
+            102
+          ],
+          [
+            11,
+            101
+          ]
+        ],
+        [
+          [
+            10.4,
+            101.4
+          ],
+          [
+            10.4,
+            101.6
+          ],
+          [
+            10.6,
+            101.6
+          ],
+          [
+            10.6,
+            101.4
+          ]
+        ]
+      ]
+    },
+    "lat": 10.2,
+    "lon": 101.2,
+    "inside": true
+  },
+  {
+    "name": "hole inside hole",
+    "geometry": {
+      "kind": "polygon",
+      "rings": [
+        [
+          [
+            10,
+            101
+          ],
+          [
+            10,
+            102
+          ],
+          [
+            11,
+            102
+          ],
+          [
+            11,
+            101
+          ]
+        ],
+        [
+          [
+            10.4,
+            101.4
+          ],
+          [
+            10.4,
+            101.6
+          ],
+          [
+            10.6,
+            101.6
+          ],
+          [
+            10.6,
+            101.4
+          ]
+        ]
+      ]
+    },
+    "lat": 10.5,
+    "lon": 101.5,
+    "inside": false
+  },
+  {
+    "name": "hole on hole edge",
+    "geometry": {
+      "kind": "polygon",
+      "rings": [
+        [
+          [
+            10,
+            101
+          ],
+          [
+            10,
+            102
+          ],
+          [
+            11,
+            102
+          ],
+          [
+            11,
+            101
+          ]
+        ],
+        [
+          [
+            10.4,
+            101.4
+          ],
+          [
+            10.4,
+            101.6
+          ],
+          [
+            10.6,
+            101.6
+          ],
+          [
+            10.6,
+            101.4
+          ]
+        ]
+      ]
+    },
+    "lat": 10.4,
+    "lon": 101.5,
+    "inside": false
+  },
+  {
+    "name": "concave inside",
+    "geometry": {
+      "kind": "polygon",
+      "rings": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            4
+          ],
+          [
+            4,
+            4
+          ],
+          [
+            4,
+            0
+          ],
+          [
+            2,
+            2
+          ]
+        ]
+      ]
+    },
+    "lat": 1,
+    "lon": 2,
+    "inside": true
+  },
+  {
+    "name": "concave in notch",
+    "geometry": {
+      "kind": "polygon",
+      "rings": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            4
+          ],
+          [
+            4,
+            4
+          ],
+          [
+            4,
+            0
+          ],
+          [
+            2,
+            2
+          ]
+        ]
+      ]
+    },
+    "lat": 1,
+    "lon": 0.5,
+    "inside": false
+  },
+  {
+    "name": "concave at notch vertex",
+    "geometry": {
+      "kind": "polygon",
+      "rings": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            4
+          ],
+          [
+            4,
+            4
+          ],
+          [
+            4,
+            0
+          ],
+          [
+            2,
+            2
+          ]
+        ]
+      ]
+    },
+    "lat": 2,
+    "lon": 2,
+    "inside": true
+  },
+  {
+    "name": "closed ring inside",
+    "geometry": {
+      "kind": "polygon",
+      "rings": [
+        [
+          [
+            10,
+            101
+          ],
+          [
+            10,
+            102
+          ],
+          [
+            11,
+            102
+          ],
+          [
+            11,
+            101
+          ],
+          [
+            10,
+            101
+          ]
+        ]
+      ]
+    },
+    "lat": 10.5,
+    "lon": 101.5,
+    "inside": true
+  },
+  {
+    "name": "closed ring outside",
+    "geometry": {
+      "kind": "polygon",
+      "rings": [
+        [
+          [
+            10,
+            101
+          ],
+          [
+            10,
+            102
+          ],
+          [
+            11,
+            102
+          ],
+          [
+            11,
+            101
+          ],
+          [
+            10,
+            101
+          ]
+        ]
+      ]
+    },
+    "lat": 12,
+    "lon": 101.5,
+    "inside": false
+  },
+  {
+    "name": "no rings",
+    "geometry": {
+      "kind": "polygon",
+      "rings": []
+    },
+    "lat": 10.5,
+    "lon": 101.5,
+    "inside": false
+  },
+  {
+    "name": "empty ring",
+    "geometry": {
+      "kind": "polygon",
+      "rings": [
+        []
+      ]
+    },
+    "lat": 10.5,
+    "lon": 101.5,
+    "inside": false
+  },
+  {
+    "name": "circle center",
+    "geometry": {
+      "kind": "circle",
+      "center": [
+        9.45,
+        101.3
+      ],
+      "radiusNm": 5
+    },
+    "lat": 9.45,
+    "lon": 101.3,
+    "inside": true
+  },
+  {
+    "name": "circle inside",
+    "geometry": {
+      "kind": "circle",
+      "center": [
+        9.45,
+        101.3
+      ],
+      "radiusNm": 5
+    },
+    "lat": 9.5,
+    "lon": 101.3,
+    "inside": true
+  },
+  {
+    "name": "circle outside",
+    "geometry": {
+      "kind": "circle",
+      "center": [
+        9.45,
+        101.3
+      ],
+      "radiusNm": 5
+    },
+    "lat": 9.6,
+    "lon": 101.3,
+    "inside": false
+  },
+  {
+    "name": "circle just inside radius",
+    "geometry": {
+      "kind": "circle",
+      "center": [
+        9.45,
+        101.3
+      ],
+      "radiusNm": 5
+    },
+    "lat": 9.449989930757523,
+    "lon": 101.38440585884729,
+    "inside": true
+  },
+  {
+    "name": "circle just outside radius",
+    "geometry": {
+      "kind": "circle",
+      "center": [
+        9.45,
+        101.3
+      ],
+      "radiusNm": 5
+    },
+    "lat": 9.44998992269891,
+    "lon": 101.38443962794334,
+    "inside": false
+  },
+  {
+    "name": "zero radius at center",
+    "geometry": {
+      "kind": "circle",
+      "center": [
+        9.45,
+        101.3
+      ],
+      "radiusNm": 0
+    },
+    "lat": 9.45,
+    "lon": 101.3,
+    "inside": true
+  },
+  {
+    "name": "zero radius off center",
+    "geometry": {
+      "kind": "circle",
+      "center": [
+        9.45,
+        101.3
+      ],
+      "radiusNm": 0
+    },
+    "lat": 9.4501,
+    "lon": 101.3,
+    "inside": false
+  }
+]

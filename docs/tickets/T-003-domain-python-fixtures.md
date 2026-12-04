@@ -5,7 +5,7 @@
 | Track | core |
 | Phase | C0 Foundation |
 | Size | L (≤ 2 days) |
-| Status | todo |
+| Status | done |
 | Depends on | [T-002](T-002-monorepo-scaffold.md) |
 | Blocks | [T-004](T-004-web-app-move.md) |
 | Agent | `coding-agent` |
@@ -35,9 +35,9 @@ See [SPEC.md](../../SPEC.md).
 - Removing TS geofence engine from web (T-306)
 
 ## Acceptance criteria
-- [ ] All fixture tests pass in both languages (tolerance stated per metric, e.g. 1e-6 NM)
-- [ ] `vtc_domain` coverage ≥ 90%, mypy --strict clean
-- [ ] No I/O in `vtc_domain`
+- [x] All fixture tests pass in both languages (tolerance stated per metric, e.g. 1e-6 NM)
+- [x] `vtc_domain` coverage ≥ 90%, mypy --strict clean
+- [x] No I/O in `vtc_domain`
 
 ## Tests
 - pytest + Vitest on shared fixtures

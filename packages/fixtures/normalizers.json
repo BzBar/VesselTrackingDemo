@@ -1,0 +1,121 @@
+[
+  {
+    "name": "opensky states",
+    "kind": "opensky",
+    "payload": {
+      "time": 1767225600,
+      "states": [
+        ["8840ab", "THA123  ", "Thailand", 1, 1, 100.5, 13.7, 1000.0, false, 120.5, 90.6, 0, null, 1100, "1234", false, 0],
+        ["8840ac", null, "Thailand", 1, 1, 101.0, 12.0, null, true, null, null],
+        ["8840ad", "NOPOS", "Thailand", 1, 1, null, 12.0],
+        ["8840ae", "   ", "Thailand", 1, 1, 101.0, 12.0, -50, false, 10.0, 2.5],
+        [null, "ANON", "Thailand", 1, 1, 99.0, 8.0, 100, false, "abc", 0],
+        ["8840af", "STR", "Thailand", 1, 1, "100.5", 12.0],
+        ["8840b9", "SHORT", "Thailand", 1, 1, 100.0, 9.0]
+      ]
+    },
+    "expected": [
+      {"domain": "helicopter", "identifier": "8840ab", "callsign": "THA123", "name": "THA123", "lat": 13.7, "lon": 100.5, "altitude_ft": 3281, "speed_kts": 234, "heading_deg": 91, "destination": "THAILAND FIR"},
+      {"domain": "helicopter", "identifier": "8840ac", "callsign": "8840AC", "name": "8840AC", "lat": 12.0, "lon": 101.0, "altitude_ft": 0, "speed_kts": 0, "heading_deg": 0, "destination": "THAILAND FIR"},
+      {"domain": "helicopter", "identifier": "8840ae", "callsign": "8840AE", "name": "8840AE", "lat": 12.0, "lon": 101.0, "altitude_ft": 0, "speed_kts": 19, "heading_deg": 3, "destination": "THAILAND FIR"},
+      {"domain": "helicopter", "identifier": "osky-3", "callsign": "ANON", "name": "ANON", "lat": 8.0, "lon": 99.0, "altitude_ft": 328, "heading_deg": 0, "destination": "THAILAND FIR"},
+      {"domain": "helicopter", "identifier": "8840b9", "callsign": "SHORT", "name": "SHORT", "lat": 9.0, "lon": 100.0, "altitude_ft": 0, "speed_kts": 0, "heading_deg": 0, "destination": "THAILAND FIR"}
+    ]
+  },
+  {
+    "name": "opensky out-of-range position",
+    "note": "TS keeps lat 95; Python drops positions outside [-90, 90] x [-180, 180]",
+    "kind": "opensky",
+    "payload": {"states": [["bad001", "BAD", "X", 1, 1, 100.0, 95.0]]},
+    "expected": []
+  },
+  {
+    "name": "opensky wrong shape",
+    "kind": "opensky",
+    "payload": {"ac": []},
+    "expected": []
+  },
+  {
+    "name": "adsb v2 aircraft list",
+    "kind": "adsb_v2",
+    "payload": {
+      "ac": [
+        {"hex": "8840b0", "flight": "THA456 ", "lat": 13.0, "lon": 100.0, "alt_baro": 3500.4, "gs": 140.5, "track": 45.5, "t": "S92"},
+        {"hex": "8840b1", "lat": 10.0, "lon": 101.0, "alt_baro": "ground"},
+        {"hex": "farout", "lat": 30.0, "lon": 100.0},
+        {"hex": "strlat", "lat": "10", "lon": 100.0},
+        {"lat": 4.0, "lon": 107.0, "alt_baro": -20, "gs": -3, "track": -2.5}
+      ]
+    },
+    "expected": [
+      {"domain": "helicopter", "identifier": "8840b0", "callsign": "THA456", "name": "THA456", "lat": 13.0, "lon": 100.0, "altitude_ft": 3500, "speed_kts": 141, "heading_deg": 46, "destination": "GULF SECTOR"},
+      {"domain": "helicopter", "identifier": "8840b1", "callsign": "8840B1", "name": "8840B1", "lat": 10.0, "lon": 101.0, "altitude_ft": 0, "speed_kts": 0, "heading_deg": 0, "destination": "GULF SECTOR"},
+      {"domain": "helicopter", "identifier": "adsb-2", "callsign": "ADSB-2", "name": "ADSB-2", "lat": 4.0, "lon": 107.0, "altitude_ft": 0, "speed_kts": 0, "heading_deg": -2, "destination": "GULF SECTOR"}
+    ]
+  },
+  {
+    "name": "generic vessels list wins over data",
+    "kind": "generic_json",
+    "domain": "vessel",
+    "payload": {
+      "vessels": [
+        {"mmsi": 567000001, "name": "PSV One ", "lat": 10.1, "lon": 101.2, "sog": "11.5", "cog": 270, "destination": "ERAWAN"},
+        {"MMSI": "567000002", "latitude": "9.5", "lng": 100.9, "SHIPNAME": "Crew Boat", "speedKts": null, "SPEED": null},
+        {"id": "nopos", "lat": null},
+        {"callsign": "  CS1 ", "LAT": 7, "LON": 100, "heading": "abc", "altitude": "12"},
+        {"id": "inf", "lat": 5, "lon": 100, "sog": "Infinity"}
+      ],
+      "data": [{"id": "ignored", "lat": 1, "lon": 1}]
+    },
+    "expected": [
+      {"domain": "vessel", "identifier": "567000001", "callsign": "PSV One", "name": "PSV One", "lat": 10.1, "lon": 101.2, "speed_kts": 11.5, "heading_deg": 270, "altitude_ft": 0, "destination": "ERAWAN"},
+      {"domain": "vessel", "identifier": "567000002", "callsign": "567000002", "name": "Crew Boat", "lat": 9.5, "lon": 100.9, "speed_kts": 0, "heading_deg": 0, "altitude_ft": 0, "destination": "THAILAND"},
+      {"domain": "vessel", "identifier": "ext-3", "callsign": "CS1", "name": "CS1", "lat": 7, "lon": 100, "speed_kts": 0, "heading_deg": 0, "altitude_ft": 12, "destination": "THAILAND"},
+      {"domain": "vessel", "identifier": "inf", "callsign": "inf", "name": "inf", "lat": 5, "lon": 100, "heading_deg": 0, "altitude_ft": 0, "destination": "THAILAND"}
+    ]
+  },
+  {
+    "name": "generic top-level array",
+    "kind": "generic_json",
+    "domain": "helicopter",
+    "payload": [{"icao24": "abc123", "flight": "HEL1", "lat": 8, "lon": 100, "gs": 90, "track": 10, "alt_baro": 500, "operator": "X"}],
+    "expected": [
+      {"domain": "helicopter", "identifier": "abc123", "callsign": "HEL1", "name": "HEL1", "lat": 8, "lon": 100, "speed_kts": 90, "heading_deg": 10, "altitude_ft": 500, "destination": "THAILAND"}
+    ]
+  },
+  {
+    "name": "generic metocean item keys are not tracks",
+    "kind": "generic_json",
+    "domain": "vessel",
+    "payload": {"data": [{"lat": 8, "lon": 100}, {"lat": 8, "lon": 100, "wave_height": 1.2}]},
+    "expected": []
+  },
+  {
+    "name": "generic stations list is not tracks",
+    "kind": "generic_json",
+    "domain": "vessel",
+    "payload": {"stations": [{"lat": 8, "lon": 100}]},
+    "expected": []
+  },
+  {
+    "name": "generic open-meteo marine array is not tracks",
+    "kind": "generic_json",
+    "domain": "vessel",
+    "payload": [{"latitude": 8, "longitude": 100, "current": {"wave_height": 1.0}}],
+    "expected": []
+  },
+  {
+    "name": "generic unknown object",
+    "kind": "generic_json",
+    "domain": "vessel",
+    "payload": {"foo": 1},
+    "expected": []
+  },
+  {
+    "name": "generic scalar payload",
+    "kind": "generic_json",
+    "domain": "vessel",
+    "payload": "not json object",
+    "expected": []
+  }
+]
