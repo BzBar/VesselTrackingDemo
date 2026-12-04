@@ -7,6 +7,7 @@ import type { TrackAsset } from '../../types/tracking.ts';
 import { geofencesQuery } from '../geofences/api.ts';
 import { useGeofences } from '../geofences/store.ts';
 import { layersQuery, toOverlay } from '../gis/actions.ts';
+import { restoreBasemapChoice } from '../gis/basemaps.ts';
 import { bookmarksQuery, importLegacyBookmarks } from '../gis/bookmarks.ts';
 import { sampleQuery, sourcesQuery, toManaged } from '../sources/api.ts';
 import { useSources } from '../sources/store.ts';
@@ -22,6 +23,8 @@ export function ServerSync({ me }: { me: Me }) {
   const sources = useQuery({ ...sourcesQuery, enabled: can(me, 'data_sources:manage') }).data;
   const enabled = (sources ?? []).filter((s) => s.enabled);
   const samples = useQueries({ queries: enabled.map(sampleQuery), combine: pickData });
+
+  useEffect(() => restoreBasemapChoice(me.id), [me.id]);
 
   useEffect(() => {
     if (geofences) useGeofences.setState({ geofences });

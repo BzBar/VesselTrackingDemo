@@ -1,6 +1,6 @@
-import { setBasemap, toggleSeamarks, toggleThailandLock, useMapStore } from '../../stores/map.ts';
+import { toggleSeamarks, toggleThailandLock, useMapStore } from '../../stores/map.ts';
 import { useShallow } from 'zustand/react/shallow';
-import type { BasemapId } from '../../types/tracking.ts';
+import { BasemapAdmin, BasemapPicker } from './BasemapsSection.tsx';
 import { BookmarksSection } from './BookmarksSection.tsx';
 import { LayerImport } from './LayerImport.tsx';
 import { OverlayList } from './OverlayList.tsx';
@@ -13,9 +13,8 @@ export function GisTab({
   canShareBookmarks: boolean;
   canPromote: boolean;
 }) {
-  const { basemapId, showSeamarks, thailandLocked } = useMapStore(
+  const { showSeamarks, thailandLocked } = useMapStore(
     useShallow((s) => ({
-      basemapId: s.basemapId,
       showSeamarks: s.showSeamarks,
       thailandLocked: s.thailandLocked,
     })),
@@ -27,17 +26,7 @@ export function GisTab({
         <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100 font-[var(--font-display)]">
           Basemap &amp; Thailand Boundary
         </h3>
-        <select
-          value={basemapId}
-          onChange={(e) => setBasemap(e.target.value as BasemapId)}
-          className="w-full px-3 py-2 text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#090E1A] text-slate-900 dark:text-slate-100"
-        >
-          <option value="auto_theme">Free Default · Auto (Carto Dark / Voyager)</option>
-          <option value="carto_dark">CartoDB Dark Matter (Free)</option>
-          <option value="carto_voyager">CartoDB Voyager Chart (Free)</option>
-          <option value="osm_standard">OpenStreetMap Standard (Free)</option>
-          <option value="esri_ocean">Esri World Ocean Base (ArcGIS Tile)</option>
-        </select>
+        <BasemapPicker />
 
         <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
           <input type="checkbox" checked={showSeamarks} onChange={toggleSeamarks} />
@@ -48,6 +37,12 @@ export function GisTab({
           <input type="checkbox" checked={thailandLocked} onChange={toggleThailandLock} />
           <span>Lock map navigation to Thailand EEZ bounds</span>
         </label>
+      </div>
+      <div className="p-4 space-y-3">
+        <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100 font-[var(--font-display)]">
+          Basemaps (all users)
+        </h3>
+        <BasemapAdmin />
       </div>
       <BookmarksSection canShare={canShareBookmarks} />
       <LayerImport />

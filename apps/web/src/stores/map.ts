@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { BasemapId, ExtentBookmark, MapViewportSnapshot } from '../types/tracking.ts';
+import type { ExtentBookmark, MapViewportSnapshot } from '../types/tracking.ts';
 
 export interface FlyToTarget {
   lat: number;
@@ -9,7 +9,7 @@ export interface FlyToTarget {
 }
 
 interface MapState {
-  basemapId: BasemapId;
+  basemapId: string | null; // the user's pick from /basemaps; null = the theme's default
   showSeamarks: boolean;
   thailandLocked: boolean;
   liveMapView: MapViewportSnapshot;
@@ -18,7 +18,7 @@ interface MapState {
 }
 
 const initial = (): MapState => ({
-  basemapId: 'auto_theme',
+  basemapId: null,
   showSeamarks: true,
   thailandLocked: true,
   liveMapView: { lat: 9.15, lon: 101.25, zoom: 7 },
@@ -29,7 +29,7 @@ const initial = (): MapState => ({
 export const useMapStore = create<MapState>()(initial);
 export const resetMap = () => useMapStore.setState(initial(), true);
 
-export const setBasemap = (basemapId: BasemapId) => useMapStore.setState({ basemapId });
+export const setBasemap = (basemapId: string | null) => useMapStore.setState({ basemapId });
 export const toggleSeamarks = () =>
   useMapStore.setState((s) => ({ showSeamarks: !s.showSeamarks }));
 export const toggleThailandLock = () =>

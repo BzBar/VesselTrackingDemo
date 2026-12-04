@@ -36,12 +36,19 @@ make dev-api           # uvicorn with reload on :${API_PORT:-8000}; docs at http
 
 Database: `make db-migrate` applies the Alembic migrations to `DATABASE_URL` (the compose `fastapi` service does
 this on start), `make db-seed` loads dev reference data (facilities, demo geofences, shared sector bookmarks,
-OSM/CARTO/Esri basemaps; refuses `APP_PROFILE=production`). `make db-downgrade` and `make db-revision MSG=...`
+OSM/CARTO/Esri basemaps; refuses `APP_PROFILE=production`). Migration 0004 also inserts those 4 basemaps when
+`APP_PROFILE=development` (pinned by `compose.dev.yml`, so `make up` has them); any other or unset profile skips it. `make db-downgrade` and `make db-revision MSG=...`
 roll back and autogenerate. Alerts resolved over 1 year ago are purged by `purge_expired_alerts()`; the worker
 (T-201) runs it daily. `audit_log` is append-only (UPDATE, DELETE and TRUNCATE are rejected).
 Migration 0002 creates the runtime role `vtc_app` (DML on app tables, only INSERT/SELECT on `audit_log`, owns
 nothing so no DDL and no trigger changes); it gets LOGIN with `VTC_APP_DB_PASSWORD` if that is set when migrating.
 The stack migrates as the owner (`MIGRATION_DATABASE_URL`) and serves as `vtc_app` (`DATABASE_URL`). `make test` runs PostGIS integration tests in Docker; `make test-unit` skips them.
+
+Basemaps (T-304): `GET /api/v1/basemaps` drives the map; GIS Admins manage the list in the GIS tab. Each user's pick
+is kept in this browser per user id; otherwise the current theme's default wins, then the theme-less default, then the
+first by label. Browsers refetch the list on focus and every 60 s. Tiles load directly from the browser: the proxy CSP
+sets no `img-src`/`connect-src`, so any tile host works. An environment that tightens the CSP (`proxy/default.conf`)
+must list its tile hosts in `img-src` and its ArcGIS hosts in `connect-src` (the browser reads `MapServer?f=json`).
 
 `/healthz` is liveness; `/readyz` checks PostgreSQL and Redis (503 names the one that is down).
 `APP_PROFILE` (`development` | `enterprise_test` | `production`) adds HSTS outside development and hides the docs in production.

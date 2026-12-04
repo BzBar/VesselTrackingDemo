@@ -1,4 +1,5 @@
 import { Check, ChevronDown, Layers } from 'lucide-react';
+import { BasemapPicker } from '../../features/gis/BasemapsSection.tsx';
 import { toggleGisLayer, useLayers } from '../../stores/layers.ts';
 import { toggleSeamarks, useMapStore } from '../../stores/map.ts';
 import { MENU_BUTTON_ACTIVE, useDropdown } from './useDropdown.ts';
@@ -55,6 +56,10 @@ export function LayerMenu() {
           role="menu"
           className="absolute left-0 top-full mt-1.5 w-68 max-h-80 overflow-y-auto ops-scroll bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-sm border border-slate-200 dark:border-slate-800 rounded-md shadow-lg py-1 z-[500]"
         >
+          {/* Every user picks a basemap here; the GIS tab (gis:manage) manages the list. */}
+          <div className="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800">
+            <BasemapPicker />
+          </div>
           <div className="px-3 py-1.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               GIS Map Layers

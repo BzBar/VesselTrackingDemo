@@ -2,7 +2,9 @@
 
 The browser loads these URLs, so: https, or http only to an INTERNAL_ALLOWLIST host:port.
 One default per theme (DB index uq_basemaps_default_theme): setting a new default clears the
-old one in the same transaction; a concurrent race loses with 409.
+old one in the same transaction; a concurrent race loses with 409. theme=None ("any") is its own
+bucket and the fallback: the web app picks the current theme's default, else the "any" default,
+else the first by label (features/gis/basemaps.ts resolveBasemap), so one wins per theme.
 """
 
 import uuid

@@ -146,9 +146,6 @@ export interface GisOverlayLayer {
   };
 }
 
-export type BasemapId =
-  'auto_theme' | 'carto_dark' | 'carto_voyager' | 'osm_standard' | 'esri_ocean';
-
 export type WorkspaceTab = 'operations' | 'geofences' | 'gis' | 'adapters' | 'users';
 
 export type MapToolMode = 'pan' | 'measure' | 'draw_polygon' | 'draw_circle';

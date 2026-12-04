@@ -16,7 +16,6 @@ import { countLayers, createTestMap, renderOnMap } from '../../test/leafletMap.t
 import type { MetOceanStation } from '../../types/tracking.ts';
 import { DrawTool } from '../tools/draw.tsx';
 import { DEFAULT_MEASURE_OPTIONS, MeasureTool } from '../tools/measure.tsx';
-import { BasemapLayer } from './basemap.ts';
 import { FacilitiesLayer } from './facilities.ts';
 import { GeofencesLayer } from './geofences.ts';
 import { GisOverlaysLayer } from './gisOverlays.tsx';
@@ -58,7 +57,6 @@ const clickMap = (lat: number, lng: number) =>
 
 describe('map layers add their Leaflet objects and remove them on unmount', () => {
   const cases: Array<[string, () => ReactNode, () => void]> = [
-    ['basemap', () => <BasemapLayer />, () => {}],
     ['seamarks', () => <SeamarksLayer />, () => {}],
     ['facilities', () => <FacilitiesLayer />, () => {}],
     [

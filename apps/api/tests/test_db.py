@@ -217,7 +217,7 @@ def test_seed_is_idempotent_and_facilities_answer_bbox_query(migrated: str) -> N
         " (SELECT count(*) FROM bookmarks WHERE owner_id IS NULL),"
         " (SELECT count(*) FROM basemaps), (SELECT count(*) FROM users)",
     )[0]
-    assert tuple(counts) == (10, 4, 4, 3, 0)
+    assert tuple(counts) == (10, 4, 4, 4, 0)
     # Upper Gulf box (lon 100.5-101.2, lat 12.5-13.3): U-Tapao and Laem Chabang only.
     bbox = "ST_MakeEnvelope(100.5, 12.5, 101.2, 13.3, 4326)::geography"
     rows = query(
@@ -227,6 +227,49 @@ def test_seed_is_idempotent_and_facilities_answer_bbox_query(migrated: str) -> N
     assert {r[0] for r in rows} == {"U-Tapao Aviation Hub", "Laem Chabang Deep Sea Port"}
     radius = query(migrated, "SELECT radius_nm FROM geofences WHERE name LIKE 'Erawan%'")
     assert radius[0][0] == 12
+
+
+DEV_BASEMAPS = "SELECT label, kind, theme, is_default FROM basemaps ORDER BY label"
+
+
+@pytest.mark.parametrize("profile", [None, "enterprise_test", "production"])
+def test_basemap_seed_migration_skips_non_development(
+    db_url: str, monkeypatch: pytest.MonkeyPatch, profile: str | None
+) -> None:
+    monkeypatch.delenv("APP_PROFILE", raising=False)
+    if profile:
+        monkeypatch.setenv("APP_PROFILE", profile)
+    alembic_cli(["upgrade", "head"])
+    assert query(db_url, DEV_BASEMAPS) == []
+
+
+def test_basemap_seed_migration_runs_for_development_and_is_idempotent(
+    db_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("APP_PROFILE", "development")
+    alembic_cli(["upgrade", "head"])
+    expected = [
+        ("CARTO Dark", "xyz", "dark", True),
+        ("CARTO Voyager", "xyz", "light", True),
+        ("Esri Ocean", "arcgis_mapserver", None, False),
+        ("OpenStreetMap", "xyz", None, False),
+    ]
+    assert [tuple(r) for r in query(db_url, DEV_BASEMAPS)] == expected
+    alembic_cli(["downgrade", "0003"])  # data stays (dev-only rows, nothing to undo)
+    alembic_cli(["upgrade", "head"])
+    seed.main()
+    assert [tuple(r) for r in query(db_url, DEV_BASEMAPS)] == expected
+
+
+def test_seed_keeps_an_existing_default(migrated: str) -> None:
+    query(
+        migrated,
+        "INSERT INTO basemaps (label, kind, url, is_default, theme)"
+        " VALUES ('Own', 'xyz', 'https://t.test/{z}/{x}/{y}', true, 'light')",
+    )
+    seed.main()
+    rows = query(migrated, "SELECT label FROM basemaps WHERE is_default ORDER BY label")
+    assert [r[0] for r in rows] == ["CARTO Dark", "Own"]  # light already had one
 
 
 def test_seed_refuses_production(migrated: str, monkeypatch: pytest.MonkeyPatch) -> None:

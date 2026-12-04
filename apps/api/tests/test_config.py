@@ -473,6 +473,28 @@ async def test_one_default_per_theme_switches_atomically(
     ]
 
 
+async def test_theme_default_keeps_the_any_default_as_fallback(
+    sign_in: SignIn, pg_url: str
+) -> None:
+    c = await sign_in("gis_admin")
+    await sql(pg_url, "UPDATE basemaps SET is_default = false")  # earlier tests share the DB
+
+    async def add(theme: str | None) -> str:
+        r = await c.post(BASEMAPS, json=basemap(is_default=True, theme=theme), headers=csrf(c))
+        assert r.status_code == 201, r.text
+        return str(r.json()["id"])
+
+    async def default(basemap_id: str) -> bool:
+        return bool((await c.get(f"{BASEMAPS}/{basemap_id}")).json()["is_default"])
+
+    osm = await add(None)  # "any": the light theme falls back to it
+    dark = await add("dark")
+    assert [await default(i) for i in (osm, dark)] == [True, True]
+    dark2 = await add("dark")  # only the same theme steps down
+    assert [await default(i) for i in (osm, dark, dark2)] == [True, False, True]
+    await sql(pg_url, "UPDATE basemaps SET is_default = false")  # leave the shared DB clean
+
+
 async def test_db_refuses_two_defaults_per_theme(pg_url: str) -> None:
     insert = (
         "INSERT INTO basemaps (label, kind, url, is_default, theme)"

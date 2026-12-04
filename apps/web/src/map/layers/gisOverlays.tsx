@@ -12,11 +12,11 @@ export function createArcGisMapServerLayer(
   serviceUrl: string,
   isTiled: boolean,
   opacity: number,
+  attribution = '', // HTML: escape untrusted text (basemap.ts escapeAttribution)
 ): L.TileLayer {
   const cleanUrl = serviceUrl.replace(/\/+$/, '');
-  if (isTiled) {
-    return L.tileLayer(`${cleanUrl}/tile/{z}/{y}/{x}`, { opacity, crossOrigin: 'anonymous' });
-  }
+  const options = { opacity, attribution, crossOrigin: 'anonymous' as const };
+  if (isTiled) return L.tileLayer(`${cleanUrl}/tile/{z}/{y}/{x}`, options);
 
   const DynamicLayer = L.TileLayer.extend({
     getTileUrl(coords: L.Coords) {
@@ -24,16 +24,17 @@ export function createArcGisMapServerLayer(
       const tileSize = this.getTileSize();
       const nwPoint = coords.scaleBy(tileSize);
       const sePoint = nwPoint.add(tileSize);
-      const nw = map.unproject(nwPoint, coords.z);
-      const se = map.unproject(sePoint, coords.z);
-      const bbox = `${nw.lng},${se.lat},${se.lng},${nw.lat}`;
-      return `${cleanUrl}/export?bbox=${bbox}&bboxSR=4326&imageSR=4326&size=${tileSize.x},${tileSize.y}&format=png32&transparent=true&f=image`;
+      // Web Mercator bbox (the map's CRS): a 4326 image stretched onto a 3857 tile drifts north-south.
+      const nw = L.CRS.EPSG3857.project(map.unproject(nwPoint, coords.z));
+      const se = L.CRS.EPSG3857.project(map.unproject(sePoint, coords.z));
+      const bbox = `${nw.x},${se.y},${se.x},${nw.y}`;
+      return `${cleanUrl}/export?bbox=${bbox}&bboxSR=3857&imageSR=3857&size=${tileSize.x},${tileSize.y}&format=png32&transparent=true&f=image`;
     },
   });
 
   return new (
     DynamicLayer as unknown as new (url: string, opts: L.TileLayerOptions) => L.TileLayer
-  )('', { opacity, crossOrigin: 'anonymous' });
+  )('', options);
 }
 
 // Attribute popup built with textContent: shapefile/feature values are untrusted.
