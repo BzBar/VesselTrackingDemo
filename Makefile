@@ -2,7 +2,7 @@
 export PATH := $(HOME)/.local/bin:$(PATH)
 PNPM := corepack pnpm
 
-.PHONY: help setup dev dev-api build lint typecheck test fmt fixtures certs up down logs ps
+.PHONY: help setup dev dev-api build lint typecheck test fmt fixtures certs up up-enterprise down logs ps
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -47,7 +47,10 @@ fmt: ## Auto-fix lint and format Python and web files
 	$(PNPM) exec prettier --write .
 
 # --- Docker Compose stack (infra/compose, see README "Run with Docker") ---
-COMPOSE := docker compose -f infra/compose/compose.yml --env-file infra/compose/.env
+# STACK picks the overlay: dev (default) or enterprise, e.g. `make logs STACK=enterprise`.
+STACK ?= dev
+COMPOSE = docker compose -f infra/compose/compose.yml -f infra/compose/compose.$(STACK).yml \
+	--env-file infra/compose/.env
 CERTS := infra/compose/certs
 OPENSSL ?= openssl
 
@@ -59,10 +62,15 @@ certs: ## Generate a self-signed dev TLS cert for the proxy (not committed)
 	@# Dev key only: the proxy runs as uid 101 and must read the bind-mounted file.
 	chmod 644 $(CERTS)/tls.key
 
-up: ## Build and start the stack (needs infra/compose/.env and `make certs`)
+up: ## Build and start base+dev stack (needs infra/compose/.env and `make certs`)
 	@test -f infra/compose/.env || { echo "Missing infra/compose/.env: cp infra/compose/.env.example infra/compose/.env"; exit 1; }
-	@test -f $(CERTS)/tls.crt || { echo "Missing TLS cert: run make certs"; exit 1; }
+	@test "$(STACK)" != dev || test -f $(CERTS)/tls.crt || { echo "Missing TLS cert: run make certs"; exit 1; }
 	$(COMPOSE) up -d --build
+
+up-enterprise: ## Build and start base+enterprise stack (needs APP_PROFILE, TLS_CERT_DIR in .env)
+	@test -f infra/compose/.env || { echo "Missing infra/compose/.env: cp infra/compose/.env.example infra/compose/.env"; exit 1; }
+	sh infra/compose/enterprise-preflight.sh infra/compose/.env
+	$(MAKE) up STACK=enterprise
 
 down: ## Stop the stack (named volumes are kept)
 	$(COMPOSE) down

@@ -20,6 +20,9 @@ COPY packages/vtc_domain/src packages/vtc_domain/src
 RUN uv sync --locked --no-dev --no-editable --package "$PACKAGE"
 
 FROM ${PYTHON_IMAGE}
+# Commit SHA from CI, served by GET /api/v1/config/public; empty = package version.
+ARG APP_VERSION=""
+ENV APP_VERSION=${APP_VERSION}
 RUN useradd --system --uid 10001 --no-create-home app
 COPY --from=build /app/.venv /app/.venv
 ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1

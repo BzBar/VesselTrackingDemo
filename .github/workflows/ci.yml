@@ -56,3 +56,18 @@ jobs:
       - run: pnpm exec tsc -p apps/web --noEmit
       - run: pnpm --filter @vtc/web test
       - run: pnpm --filter @vtc/web build
+
+  images:
+    name: Images (build only, tagged by commit SHA)
+    if: github.event_name == 'push'
+    needs: [python, web]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # TODO(T-408): push to the registry once it is known, then promote this same SHA tag
+      # develop -> enterprise_test -> main without rebuilding (docs/branching.md).
+      - run: docker build -f infra/docker/web.Dockerfile -t vtc-web:${{ github.sha }} .
+      - run: >-
+          docker build -f infra/docker/python.Dockerfile
+          --build-arg PACKAGE=vtc-api --build-arg APP_VERSION=${{ github.sha }}
+          -t vtc-api:${{ github.sha }} .

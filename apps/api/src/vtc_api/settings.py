@@ -1,13 +1,37 @@
 """Environment config (SPEC §6.5). Invalid or missing values stop the process at start (gap G2)."""
 
+import base64
+import re
 import sys
-from typing import Annotated, Literal
+from typing import Annotated, Literal, NamedTuple, Self
+from urllib.parse import urlsplit
 
 from cryptography.fernet import Fernet
-from pydantic import Field, SecretStr, ValidationError, field_validator
+from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode
 
 CommaList = Annotated[list[str], NoDecode]
+Profile = Literal["development", "enterprise_test", "production"]
+
+
+class ProfileDefaults(NamedTuple):
+    docs: bool
+    hsts: bool
+    simulator_allowed: bool
+
+
+# Everything that differs per APP_PROFILE by default (SPEC §5.10). Env can only override docs.
+PROFILES: dict[Profile, ProfileDefaults] = {
+    "development": ProfileDefaults(docs=True, hsts=False, simulator_allowed=True),
+    "enterprise_test": ProfileDefaults(docs=True, hsts=True, simulator_allowed=True),
+    "production": ProfileDefaults(docs=False, hsts=True, simulator_allowed=False),
+}
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+# Word-bounded "dev" so random keys/passwords rarely trip it; hex secrets never contain "v".
+PLACEHOLDER = re.compile(r"change-?me|example|placeholder|\bdev\b", re.IGNORECASE)
+# Distinct-symbol floors: `openssl rand -hex 32` has ~16, a random Fernet key's 32 bytes ~30.
+MIN_DISTINCT_SESSION_CHARS = 10
+MIN_DISTINCT_KEY_BYTES = 16
 
 
 class Settings(BaseSettings):
@@ -18,8 +42,20 @@ class Settings(BaseSettings):
     redis_url: SecretStr
     allowed_origins: CommaList = Field(min_length=1)
     allowed_hosts: CommaList = Field(min_length=1)
-    app_profile: Literal["development", "enterprise_test", "production"] = "development"
+    app_profile: Profile = "development"
     api_port: int = Field(default=8000, ge=1, le=65535)
+    feature_simulator: bool = False
+    docs_enabled: bool | None = None  # None = profile default
+    app_version: str = ""  # image build arg (commit SHA); empty = package version
+    deploy_stack: Literal["dev", "enterprise"] | None = None  # set by the compose overlay
+
+    @property
+    def docs(self) -> bool:
+        return PROFILES[self.app_profile].docs if self.docs_enabled is None else self.docs_enabled
+
+    @property
+    def hsts(self) -> bool:
+        return PROFILES[self.app_profile].hsts
 
     @field_validator("allowed_origins", "allowed_hosts", mode="before")
     @classmethod
@@ -70,13 +106,52 @@ class Settings(BaseSettings):
             raise ValueError("must list host names, not *")
         return v
 
+    @model_validator(mode="after")
+    def profile_guards(self) -> Self:
+        """Refuse unsafe config outside development (SPEC §5.10). Names fields, never values."""
+        profile, problems = self.app_profile, []
+        if self.deploy_stack == "enterprise" and profile == "development":
+            problems.append(
+                "DEPLOY_STACK=enterprise needs APP_PROFILE enterprise_test or production"
+            )
+        if self.feature_simulator and not PROFILES[profile].simulator_allowed:
+            problems.append("FEATURE_SIMULATOR must be false")
+        if profile == "production":
+            if self.docs_enabled:
+                problems.append("DOCS_ENABLED must not be true")
+            if LOCAL_HOSTS & set(self.allowed_hosts):
+                problems.append("ALLOWED_HOSTS must not contain localhost/127.0.0.1")
+            if LOCAL_HOSTS & {urlsplit(o).hostname for o in self.allowed_origins}:
+                problems.append("ALLOWED_ORIGINS must not contain localhost/127.0.0.1")
+        if profile != "development":
+            db_password = urlsplit(self.database_url.get_secret_value()).password or ""
+            secrets = {
+                "SESSION_SECRET": self.session_secret.get_secret_value(),
+                "SECRETS_KEY": self.secrets_key.get_secret_value(),
+                "DATABASE_URL": db_password,
+            }
+            problems += [
+                f"{name} looks like a placeholder (change-me/example/dev)"
+                for name, value in secrets.items()
+                if PLACEHOLDER.search(value)
+            ]
+            session = self.session_secret.get_secret_value()
+            if len(set(session)) < MIN_DISTINCT_SESSION_CHARS:
+                problems.append("SESSION_SECRET is too weak (use `openssl rand -hex 32`)")
+            key = base64.urlsafe_b64decode(self.secrets_key.get_secret_value())
+            if len(set(key)) < MIN_DISTINCT_KEY_BYTES:
+                problems.append("SECRETS_KEY is too weak (use Fernet.generate_key())")
+        if problems:
+            raise ValueError(f"{profile} profile refuses: " + "; ".join(problems))
+        return self
+
 
 def load_settings() -> Settings:
     try:
         return Settings()  # type: ignore[call-arg]  # values come from the environment
     except ValidationError as exc:
         lines = [
-            f"  {'.'.join(map(str, e['loc'])).upper()}: {e['msg']}"
+            f"  {'.'.join(map(str, e['loc'])).upper() or 'APP_PROFILE'}: {e['msg']}"
             for e in exc.errors(include_input=False, include_url=False)
         ]
         sys.exit("Invalid configuration:\n" + "\n".join(lines))

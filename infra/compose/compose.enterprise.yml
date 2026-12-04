@@ -1,0 +1,30 @@
+# Enterprise overlay (SPEC §5.10): `make up-enterprise` = compose.yml + this file.
+# Same images as dev (build once, promote the same SHA); only env and mounts differ.
+# FastAPI refuses to start on unsafe config for the chosen profile (simulator, docs, localhost, placeholders).
+
+x-enterprise-env:
+  &enterprise-env # `make up-enterprise` runs enterprise-preflight.sh first; FastAPI also refuses development here.
+  APP_PROFILE: ${APP_PROFILE:?set APP_PROFILE to enterprise_test or production in infra/compose/.env}
+  DEPLOY_STACK: enterprise
+
+services:
+  proxy:
+    volumes:
+      # Server cert issued by the internal CA (tls.crt + tls.key). Host setup: T-408.
+      - ${TLS_CERT_DIR:?set TLS_CERT_DIR to the internal CA cert dir in infra/compose/.env}:/etc/nginx/certs:ro
+
+  api:
+    environment: *enterprise-env
+
+  fastapi:
+    environment: *enterprise-env
+    # Placeholder (T-408): trust the internal CA for outbound calls (ArcGIS, receivers).
+    # volumes:
+    #   - ${INTERNAL_CA_BUNDLE}:/etc/ssl/certs/internal-ca.pem:ro
+    # environment: SSL_CERT_FILE=/etc/ssl/certs/internal-ca.pem
+
+  worker:
+    environment: *enterprise-env
+
+  # Placeholder (T-402): Prometheus / Grafana / Loki services go here under `profiles: [observability]`,
+  # started with `docker compose ... --profile observability up`.

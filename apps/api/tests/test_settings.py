@@ -38,7 +38,7 @@ def test_rejects_invalid_value(field: str, value: str) -> None:
 
 
 def test_secrets_hidden_from_repr() -> None:
-    assert "s" * 32 not in repr(make_settings())
+    assert "9f2c1a7e44b0d3a8" not in repr(make_settings())
 
 
 def test_process_exits_with_clear_message_on_missing_env() -> None:

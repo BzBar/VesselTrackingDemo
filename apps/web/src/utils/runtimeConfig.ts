@@ -1,0 +1,38 @@
+import {useEffect, useState} from 'react';
+import {apiUrl} from './api.ts';
+
+// Runtime config from the API (SPEC §5.10): the build stays profile-free, the server decides.
+export type Profile = 'development' | 'enterprise_test' | 'production';
+export interface RuntimeConfig {
+  profile: Profile | null;
+  features: Record<string, boolean>;
+  version: string | null;
+}
+
+const PROFILES: readonly string[] = ['development', 'enterprise_test', 'production'];
+// Unknown profile = no badge: never claim DEV/TEST (or hide it) on a guess.
+const FALLBACK: RuntimeConfig = {profile: null, features: {}, version: null};
+
+export async function loadRuntimeConfig(fetchFn: typeof fetch = fetch): Promise<RuntimeConfig> {
+  try {
+    const res = await fetchFn(apiUrl('/api/v1/config/public'));
+    if (!res.ok) return FALLBACK;
+    const body = (await res.json()) as Partial<RuntimeConfig>;
+    return typeof body.profile === 'string' && PROFILES.includes(body.profile)
+      ? {profile: body.profile, features: body.features ?? {}, version: body.version ?? null}
+      : FALLBACK;
+  } catch {
+    return FALLBACK; // legacy-only dev: /api/v1 is not served
+  }
+}
+
+export const profileBadge = (profile: Profile | null): string | null =>
+  profile === 'development' ? 'DEV' : profile === 'enterprise_test' ? 'TEST' : null;
+
+export function useRuntimeConfig(): RuntimeConfig {
+  const [config, setConfig] = useState(FALLBACK);
+  useEffect(() => {
+    void loadRuntimeConfig().then(setConfig);
+  }, []);
+  return config;
+}

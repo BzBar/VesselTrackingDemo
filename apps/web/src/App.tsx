@@ -32,6 +32,7 @@ import type {
   WorkspaceTab,
 } from './types/tracking.ts';
 import {apiUrl} from './utils/api.ts';
+import {profileBadge, useRuntimeConfig} from './utils/runtimeConfig.ts';
 import {evaluateGeofences, type ZonePresenceState} from './utils/geofenceEngine.ts';
 import {
   buildSampleGulfCorridorShpFile,
@@ -873,6 +874,9 @@ export default function App() {
     setExtentBookmarks(SECTOR_PRESETS);
   }, []);
 
+  const runtimeConfig = useRuntimeConfig();
+  const badge = profileBadge(runtimeConfig.profile);
+
   return (
     <div className="h-screen w-screen flex flex-col overflow-hidden bg-slate-50 dark:bg-[#090E1A] text-slate-900 dark:text-slate-100">
       {/* Top Bar Contract: 3 zones separated by gap-8 */}
@@ -880,6 +884,14 @@ export default function App() {
         {/* Zone 1: Single text element wordmark */}
         <span className="text-base font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0 font-[var(--font-display)]">
           Vessel Tracking(Demo)
+          {badge && (
+            <span
+              title={`Profile: ${runtimeConfig.profile} · ${runtimeConfig.version}`}
+              className="ml-2 px-1.5 py-0.5 rounded text-[10px] font-semibold tracking-wider align-middle bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300"
+            >
+              {badge}
+            </span>
+          )}
         </span>
 
         {/* Zone 2: 4 concise single-line nav tabs */}

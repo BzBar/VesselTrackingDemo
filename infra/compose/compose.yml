@@ -1,4 +1,5 @@
-# On-prem stack (SPEC §5.1, §5.8). Run from the repo root via `make up` (uses infra/compose/.env).
+# On-prem stack (SPEC §5.1, §5.8), base for every profile (SPEC §5.10). Never run alone: `make up`
+# merges compose.dev.yml, `make up-enterprise` merges compose.enterprise.yml (TLS certs come from there).
 # Only the proxy publishes a port; everything else stays on the internal compose network.
 
 x-app-env: &app-env # SPEC §6.5, shared by api and worker
@@ -34,7 +35,6 @@ services:
     volumes:
       - ./proxy/default.conf:/etc/nginx/conf.d/default.conf:ro
       - ./proxy/40-vtc-allowlist.sh:/docker-entrypoint.d/40-vtc-allowlist.sh:ro
-      - ./certs:/etc/nginx/certs:ro
     depends_on:
       web:
         condition: service_healthy

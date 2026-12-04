@@ -7,6 +7,7 @@ import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager
 from http import HTTPStatus
+from importlib.metadata import version
 
 import structlog
 from fastapi import APIRouter, FastAPI, Request
@@ -165,7 +166,7 @@ def create_app(settings: Settings, probes: Mapping[str, Probe] | None = None) ->
         for close in closers:
             await close()
 
-    docs = settings.app_profile != "production"
+    docs = settings.docs
     app = FastAPI(
         title="VTC API",
         docs_url=DOCS_PATH if docs else None,
@@ -205,6 +206,16 @@ def create_app(settings: Settings, probes: Mapping[str, Probe] | None = None) ->
         body = {"status": "ok" if ready else "unavailable", "checks": checks}
         return JSONResponse(body, status_code=200 if ready else 503)
 
+    @app.get("/api/v1/config/public")
+    async def public_config() -> JSONResponse:
+        """Runtime config for the web app at boot (SPEC §5.10). Public: no secrets or URLs."""
+        body = {
+            "profile": settings.app_profile,
+            "features": {"simulator": settings.feature_simulator},
+            "version": settings.app_version or version("vtc-api"),
+        }
+        return JSONResponse(body, headers={"Cache-Control": "public, max-age=60"})
+
     app.include_router(api_v1)
     # Added last = outermost: hardening wraps host/CORS rejections too.
     app.add_middleware(
@@ -216,5 +227,5 @@ def create_app(settings: Settings, probes: Mapping[str, Probe] | None = None) ->
         expose_headers=["X-Request-ID"],
     )
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
-    app.add_middleware(HardeningMiddleware, hsts=settings.app_profile != "development")
+    app.add_middleware(HardeningMiddleware, hsts=settings.hsts)
     return app

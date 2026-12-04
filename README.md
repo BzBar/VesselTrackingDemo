@@ -62,6 +62,11 @@ other `/api/*` paths and `/ws` to `api` (the legacy Express server).
 Clients outside `ALLOWED_CIDRS` get 403; Host names outside `ALLOWED_HOSTS` are dropped. The `worker` service is opt-in
 (`docker compose ... --profile worker up`) until T-201.
 
+`make up` runs `compose.yml` + `compose.dev.yml` (`APP_PROFILE=development`, simulator on, Mailpit UI on
+http://127.0.0.1:8025). `make up-enterprise` runs `compose.yml` + `compose.enterprise.yml` (`APP_PROFILE` and
+`TLS_CERT_DIR` from `.env`); add `STACK=enterprise` to `make ps|logs|down`. The web app reads its profile from
+`GET /api/v1/config/public` at boot. Branch and promotion flow: [docs/branching.md](docs/branching.md).
+
 ## Scripts
 
 | Script | What it does |

@@ -1,0 +1,27 @@
+# Development overlay (SPEC §5.10): `make up` = compose.yml + this file.
+# Profile and simulator are pinned here, so .env cannot turn a dev stack into something else.
+
+x-dev-env: &dev-env
+  APP_PROFILE: development
+  FEATURE_SIMULATOR: 'true'
+
+services:
+  proxy:
+    volumes:
+      - ./certs:/etc/nginx/certs:ro # self-signed dev cert from `make certs`
+
+  api:
+    environment: *dev-env
+
+  fastapi:
+    environment: *dev-env
+
+  worker:
+    environment: *dev-env
+
+  # Catches all outgoing mail; UI on http://127.0.0.1:8025 (host loopback only). SMTP: mailpit:1025.
+  mailpit:
+    image: axllent/mailpit:v1.27
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025'
