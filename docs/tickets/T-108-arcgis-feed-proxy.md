@@ -23,6 +23,7 @@ See [SPEC.md](../../SPEC.md).
 
 ## Scope
 **In**
+- **Must do first (from T-106 audit):** optional `ca_bundle` egress setting so safe_fetch can verify the internal CA
 - `POST /gis/arcgis/probe`, `GET /gis/arcgis/feature` (GIS Admin); internal ArcGIS reachable via `INTERNAL_ALLOWLIST`; optional ArcGIS token stored server-side
 - `POST /sources/{id}/test` uses credentials stored encrypted (`SECRETS_KEY`, Fernet)
 - Record/feature count limits

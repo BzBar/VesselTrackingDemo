@@ -51,6 +51,11 @@ Tunables: `SESSION_IDLE_MINUTES` (30), `SESSION_ABSOLUTE_HOURS` (12), `LOGIN_WIN
 from a shell (password prompted, or first stdin line; never argv): `uv run vtc-admin create-admin --email you@corp`,
 or on the stack `docker compose -f infra/compose/compose.yml -f infra/compose/compose.dev.yml --env-file infra/compose/.env exec fastapi vtc-admin create-admin --email you@corp`.
 
+Outbound (T-106): server-side HTTP goes through `vtc_api.net.safe_fetch` only. A host must be on
+`EGRESS_ALLOWLIST` (exact or `*.suffix`, dev default: Open-Meteo/RainViewer/OpenSky/adsb.lol) or on
+`INTERNAL_ALLOWLIST` (`host:port`, empty by default); every DNS answer is checked and the request is pinned to it.
+With `HTTPS_PROXY`, internet hosts go via the proxy, which then does the IP pinning; internal hosts never do.
+
 Audit (T-105): every login, logout and user change writes one `audit_log` row in the same transaction (the
 change fails if the row cannot be written); any other mutating `/api/v1` request by a signed-in user gets a
 generic row (method, route template, status). Rows hold the actor's user id only, a redacted before/after diff
