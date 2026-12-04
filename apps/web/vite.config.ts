@@ -2,7 +2,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import {defineConfig} from 'vite';
+import { defineConfig } from 'vite';
 
 // FastAPI (`make dev-api`, default port 8000); override with API_PROXY_TARGET.
 const apiTarget = process.env.API_PROXY_TARGET || 'http://localhost:8000';
@@ -12,8 +12,8 @@ export default defineConfig(() => {
     // preview.proxy defaults to this, so `vite preview` proxies too.
     server: {
       proxy: {
-        '/api': {target: apiTarget, changeOrigin: true},
-        '/ws': {target: apiTarget, changeOrigin: true, ws: true},
+        '/api': { target: apiTarget, changeOrigin: true },
+        '/ws': { target: apiTarget, changeOrigin: true, ws: true },
       },
     },
     plugins: [
@@ -32,7 +32,7 @@ export default defineConfig(() => {
           const srcAssets = path.resolve(__dirname, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
-            fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+            fs.cpSync(srcAssets, distAssets, { recursive: true, force: true });
           }
         },
       },

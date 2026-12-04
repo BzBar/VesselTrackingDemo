@@ -1,7 +1,7 @@
-import {useState} from 'react';
-import {Lock, ShieldCheck} from 'lucide-react';
-import {useLogin} from '../api/auth.ts';
-import {ApiError} from '../api/client.ts';
+import { useState } from 'react';
+import { Lock, ShieldCheck } from 'lucide-react';
+import { useLogin } from '../api/auth.ts';
+import { ApiError } from '../api/client.ts';
 
 const INPUT =
   'w-full px-3 py-2 text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0F172A] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500 dark:focus:ring-cyan-500';
@@ -22,7 +22,7 @@ export function LoginPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    login.mutate({email, password}, {onError: () => setPassword('')});
+    login.mutate({ email, password }, { onError: () => setPassword('') });
   };
 
   return (

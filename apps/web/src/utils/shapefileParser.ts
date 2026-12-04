@@ -1,5 +1,5 @@
 import shp from 'shpjs';
-import type {GeoJsonFeatureCollection, GeofenceZone} from '../types/tracking.ts';
+import type { GeoJsonFeatureCollection, GeofenceZone } from '../types/tracking.ts';
 
 export interface ParsedShapefileResult {
   layerName: string;
@@ -35,12 +35,11 @@ function extractCoordPairs(coords: unknown, acc: Array<[number, number]>): void 
 function validateWgs84GeoJson(
   fc: GeoJsonFeatureCollection,
   prjText?: string,
-): {thailandWarning?: string} {
+): { thailandWarning?: string } {
   if (prjText) {
     const upper = prjText.toUpperCase();
     const isProjected =
-      upper.includes('PROJCS[') ||
-      NON_WGS84_TOKENS.some((token) => upper.includes(token));
+      upper.includes('PROJCS[') || NON_WGS84_TOKENS.some((token) => upper.includes(token));
     if (isProjected) {
       throw new Error(
         'Rejected non-WGS84 Shapefile (.prj indicates a projected CRS such as UTM or Indian 1975). Please reproject to WGS84 (EPSG:4326) first.',
@@ -104,7 +103,7 @@ export async function parseShapefileUpload(
   }
 
   let rawCollection: GeoJsonFeatureCollection;
-  let baseName = 'Imported Shapefile';
+  let baseName: string;
 
   if (zipFile) {
     baseName = zipFile.name.replace(/\.zip$/i, '');
@@ -112,7 +111,7 @@ export async function parseShapefileUpload(
     const parsed = await shp(buf);
     if (Array.isArray(parsed)) {
       const mergedFeatures = parsed.flatMap((layer) => layer.features ?? []);
-      rawCollection = {type: 'FeatureCollection', features: mergedFeatures};
+      rawCollection = { type: 'FeatureCollection', features: mergedFeatures };
     } else {
       rawCollection = parsed as GeoJsonFeatureCollection;
     }
@@ -129,7 +128,7 @@ export async function parseShapefileUpload(
         type: 'FeatureCollection',
         features: geometries.map((geometry, idx) => ({
           type: 'Feature',
-          properties: {FID: idx + 1, SOURCE: shpFile.name},
+          properties: { FID: idx + 1, SOURCE: shpFile.name },
           geometry,
         })),
       };
@@ -140,11 +139,10 @@ export async function parseShapefileUpload(
     );
   }
 
-  const {thailandWarning} = validateWgs84GeoJson(rawCollection, prjText);
+  const { thailandWarning } = validateWgs84GeoJson(rawCollection, prjText);
 
   const polygonCount = rawCollection.features.filter(
-    (f) =>
-      f.geometry?.type === 'Polygon' || f.geometry?.type === 'MultiPolygon',
+    (f) => f.geometry?.type === 'Polygon' || f.geometry?.type === 'MultiPolygon',
   ).length;
 
   return {
@@ -253,8 +251,7 @@ export function buildSampleGulfCorridorShpFile(): File {
   // Calculate record sizes (in 16-bit words)
   // Polygon record content: 4 (shapeType) + 32 (bbox) + 4 (numParts) + 4 (numPoints) + 4*1 (parts) + 16*N (points)
   const recordByteLengths = polygons.map((pts) => 48 + pts.length * 16);
-  const totalBytes =
-    100 + recordByteLengths.reduce((sum, len) => sum + 8 + len, 0);
+  const totalBytes = 100 + recordByteLengths.reduce((sum, len) => sum + 8 + len, 0);
 
   const buffer = new ArrayBuffer(totalBytes);
   const view = new DataView(buffer);

@@ -1,7 +1,7 @@
-import {useEffect, useRef} from 'react';
+import { useEffect, useRef } from 'react';
 import type L from 'leaflet';
-import type {WindGridPayload} from '../types/tracking.ts';
-import {sampleWindAt} from '../utils/spatialMath.ts';
+import type { WindGridPayload } from '../types/tracking.ts';
+import { sampleWindAt } from '../utils/spatialMath.ts';
 
 interface WindParticleCanvasProps {
   map: L.Map | null;
@@ -52,9 +52,7 @@ export function WindParticleCanvas({
       return;
     }
 
-    const prefersReducedMotion = window.matchMedia(
-      '(prefers-reduced-motion: reduce)',
-    ).matches;
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     const resizeCanvas = () => {
       const size = map.getSize();
@@ -73,7 +71,7 @@ export function WindParticleCanvas({
 
     const particleCount = 950;
     const size = map.getSize();
-    const particles: Particle[] = Array.from({length: particleCount}, () => ({
+    const particles: Particle[] = Array.from({ length: particleCount }, () => ({
       x: Math.random() * size.x,
       y: Math.random() * size.y,
       age: Math.floor(Math.random() * 75),

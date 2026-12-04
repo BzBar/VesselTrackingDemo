@@ -1,14 +1,7 @@
 export type AssetDomain = 'vessel' | 'helicopter';
 
 export type AssetType =
-  | 'PSV'
-  | 'AHTS'
-  | 'Crew Boat'
-  | 'Tanker'
-  | 'Patrol'
-  | 'S-92A'
-  | 'S-76D'
-  | 'AW139';
+  'PSV' | 'AHTS' | 'Crew Boat' | 'Tanker' | 'Patrol' | 'S-92A' | 'S-76D' | 'AW139';
 
 export type FleetGroup =
   | 'PTTEP Offshore Supply'
@@ -62,17 +55,9 @@ export type GeofenceGeometry =
       radiusNm: number;
     };
 
-export type GeofenceRuleType =
-  | 'exclusion_breach'
-  | 'entry_exit'
-  | 'speed_limit'
-  | 'loiter_limit';
+export type GeofenceRuleType = 'exclusion_breach' | 'entry_exit' | 'speed_limit' | 'loiter_limit';
 
-export type GeofenceTargetMode =
-  | 'all'
-  | 'by_type'
-  | 'by_group'
-  | 'by_asset_list';
+export type GeofenceTargetMode = 'all' | 'by_type' | 'by_group' | 'by_asset_list';
 
 export type AlertSeverity = 'critical' | 'warning' | 'info';
 
@@ -124,7 +109,7 @@ export interface WindGridPoint {
 export interface WindGridPayload {
   source: 'open-meteo-live' | 'fallback-monsoon';
   fetchedAt: string;
-  bounds: {latMin: number; latMax: number; lonMin: number; lonMax: number};
+  bounds: { latMin: number; latMax: number; lonMin: number; lonMax: number };
   cols: number;
   rows: number;
   points: WindGridPoint[];
@@ -161,11 +146,7 @@ export interface GisOverlayLayer {
 }
 
 export type BasemapId =
-  | 'auto_theme'
-  | 'carto_dark'
-  | 'carto_voyager'
-  | 'osm_standard'
-  | 'esri_ocean';
+  'auto_theme' | 'carto_dark' | 'carto_voyager' | 'osm_standard' | 'esri_ocean';
 
 export type WorkspaceTab = 'operations' | 'geofences' | 'gis' | 'adapters' | 'users';
 
@@ -222,13 +203,7 @@ export interface ManagedApiSource {
   alias: string;
   domain: ApiAdapterDomain;
   endpointUrl: string;
-  adapterKind:
-    | 'opensky'
-    | 'adsb_v2'
-    | 'ais_demo'
-    | 'metocean_marine'
-    | 'weather_radar'
-    | 'custom';
+  adapterKind: 'opensky' | 'adsb_v2' | 'ais_demo' | 'metocean_marine' | 'weather_radar' | 'custom';
   enabled: boolean;
   tracks: TrackAsset[];
   metoceanStations?: MetOceanStation[];
@@ -241,12 +216,7 @@ export interface FreeLiveApiPreset {
   defaultAlias: string;
   name: string;
   domain: ApiAdapterDomain;
-  adapterKind:
-    | 'opensky'
-    | 'adsb_v2'
-    | 'ais_demo'
-    | 'metocean_marine'
-    | 'weather_radar';
+  adapterKind: 'opensky' | 'adsb_v2' | 'ais_demo' | 'metocean_marine' | 'weather_radar';
   endpointUrl: string;
   description: string;
 }
@@ -263,4 +233,3 @@ export interface MapViewportSnapshot {
   lon: number;
   zoom: number;
 }
-

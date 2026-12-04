@@ -1,5 +1,5 @@
-import {afterEach, describe, expect, it, vi} from 'vitest';
-import {apiUrl} from './api.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { apiUrl } from './api.ts';
 
 describe('apiUrl', () => {
   afterEach(() => {

@@ -1,9 +1,5 @@
-import type {
-  GeofenceZone,
-  SpatialAlertEvent,
-  TrackAsset,
-} from '../types/tracking.ts';
-import {isPointInsideGeometry} from './spatialMath.ts';
+import type { GeofenceZone, SpatialAlertEvent, TrackAsset } from '../types/tracking.ts';
+import { isPointInsideGeometry } from './spatialMath.ts';
 
 export interface ZonePresenceState {
   inside: boolean;
@@ -11,10 +7,7 @@ export interface ZonePresenceState {
   lastAlertAtMs: number;
 }
 
-export function assetMatchesRule(
-  asset: TrackAsset,
-  rule: GeofenceZone,
-): boolean {
+export function assetMatchesRule(asset: TrackAsset, rule: GeofenceZone): boolean {
   switch (rule.targetMode) {
     case 'all':
       return true;
@@ -23,10 +16,7 @@ export function assetMatchesRule(
     case 'by_group':
       return rule.targetValues.includes(asset.fleetGroup);
     case 'by_asset_list':
-      return (
-        rule.targetValues.includes(asset.id) ||
-        rule.targetValues.includes(asset.identifier)
-      );
+      return rule.targetValues.includes(asset.id) || rule.targetValues.includes(asset.identifier);
     default:
       return false;
   }
@@ -85,18 +75,14 @@ export function evaluateGeofences(
             enteredAtMs: nowMs,
             lastAlertAtMs: nowMs,
           });
-          newAlerts.push(
-            buildAlert(rule, asset, `Entered zone (${asset.assetType})`, nowMs),
-          );
+          newAlerts.push(buildAlert(rule, asset, `Entered zone (${asset.assetType})`, nowMs));
         } else if (prev.inside && !insideNow) {
           presenceMap.set(key, {
             inside: false,
             enteredAtMs: 0,
             lastAlertAtMs: nowMs,
           });
-          newAlerts.push(
-            buildAlert(rule, asset, `Exited zone (${asset.assetType})`, nowMs),
-          );
+          newAlerts.push(buildAlert(rule, asset, `Exited zone (${asset.assetType})`, nowMs));
         }
         continue;
       }
@@ -155,8 +141,7 @@ export function evaluateGeofences(
       if (rule.ruleType === 'loiter_limit') {
         if (insideNow) {
           const enteredAt = prev.inside ? prev.enteredAtMs || nowMs : nowMs;
-          const dwellMinutes =
-            ((nowMs - enteredAt) / 60000) * Math.max(1, simSpeedMultiplier);
+          const dwellMinutes = ((nowMs - enteredAt) / 60000) * Math.max(1, simSpeedMultiplier);
           const maxMin = rule.maxLoiterMinutes ?? 5;
           if (dwellMinutes >= maxMin && cooldownElapsed) {
             presenceMap.set(key, {

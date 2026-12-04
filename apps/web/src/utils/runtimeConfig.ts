@@ -1,5 +1,5 @@
-import {useEffect, useState} from 'react';
-import {apiUrl} from './api.ts';
+import { useEffect, useState } from 'react';
+import { apiUrl } from './api.ts';
 
 // Runtime config from the API (SPEC §5.10): the build stays profile-free, the server decides.
 export type Profile = 'development' | 'enterprise_test' | 'production';
@@ -11,7 +11,7 @@ export interface RuntimeConfig {
 
 const PROFILES: readonly string[] = ['development', 'enterprise_test', 'production'];
 // Unknown profile = no badge: never claim DEV/TEST (or hide it) on a guess.
-const FALLBACK: RuntimeConfig = {profile: null, features: {}, version: null};
+const FALLBACK: RuntimeConfig = { profile: null, features: {}, version: null };
 
 export async function loadRuntimeConfig(fetchFn: typeof fetch = fetch): Promise<RuntimeConfig> {
   try {
@@ -19,7 +19,7 @@ export async function loadRuntimeConfig(fetchFn: typeof fetch = fetch): Promise<
     if (!res.ok) return FALLBACK;
     const body = (await res.json()) as Partial<RuntimeConfig>;
     return typeof body.profile === 'string' && PROFILES.includes(body.profile)
-      ? {profile: body.profile, features: body.features ?? {}, version: body.version ?? null}
+      ? { profile: body.profile, features: body.features ?? {}, version: body.version ?? null }
       : FALLBACK;
   } catch {
     return FALLBACK; // API down: no badge rather than a guess

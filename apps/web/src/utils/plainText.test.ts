@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import L from 'leaflet';
-import {describe, expect, it} from 'vitest';
-import {plainText} from './plainText.ts';
+import { describe, expect, it } from 'vitest';
+import { plainText } from './plainText.ts';
 
 describe('plainText', () => {
   it('keeps markup in a Leaflet tooltip as text', () => {

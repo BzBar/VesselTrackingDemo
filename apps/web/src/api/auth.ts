@@ -1,6 +1,6 @@
-import {useMutation, useQuery} from '@tanstack/react-query';
-import {api, call, ME_KEY, queryClient, signOut} from './client.ts';
-import type {components} from './schema';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { api, call, ME_KEY, queryClient, signOut } from './client.ts';
+import type { components } from './schema';
 
 export type Me = components['schemas']['MeOut'];
 
@@ -22,9 +22,9 @@ export const can = (me: Me | null | undefined, permission: string): boolean =>
 
 export function useLogin() {
   return useMutation({
-    mutationFn: (body: {email: string; password: string}) =>
-      call(api.POST('/api/v1/auth/login', {body})),
-    onSuccess: () => queryClient.invalidateQueries({queryKey: ME_KEY}),
+    mutationFn: (body: { email: string; password: string }) =>
+      call(api.POST('/api/v1/auth/login', { body })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ME_KEY }),
   });
 }
 

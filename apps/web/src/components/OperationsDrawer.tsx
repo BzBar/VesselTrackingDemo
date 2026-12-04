@@ -1,4 +1,5 @@
 import {useRef, useState} from 'react';
+import {livePosition} from '../features/tracks/assets.ts';
 import {
   AlertTriangle,
   Bookmark,
@@ -449,7 +450,9 @@ export function OperationsDrawer({
                     type="button"
                     onClick={() => {
                       onSelectAsset(asset.id);
-                      onFocusLocation(asset.lat, asset.lon, 9);
+                      // The roster has no live positions: fly to where the asset is now.
+                      const [lat, lon] = livePosition(asset);
+                      onFocusLocation(lat, lon, 9);
                     }}
                     className={`w-full text-left px-3.5 py-2.5 flex items-center gap-2.5 transition-colors ${
                       selected

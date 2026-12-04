@@ -1,15 +1,8 @@
-import {useState} from 'react';
-import {
-  Crosshair,
-  Navigation,
-  Radio,
-  Ship,
-  Wind,
-  X,
-} from 'lucide-react';
-import {HelicopterIcon} from './HelicopterIcon.tsx';
-import type {TrackAsset, WindGridPayload} from '../types/tracking.ts';
-import {formatCoordPair, sampleWindAt} from '../utils/spatialMath.ts';
+import { useState } from 'react';
+import { Crosshair, Navigation, Radio, Ship, Wind, X } from 'lucide-react';
+import { HelicopterIcon } from './HelicopterIcon.tsx';
+import type { TrackAsset, WindGridPayload } from '../types/tracking.ts';
+import { formatCoordPair, sampleWindAt } from '../utils/spatialMath.ts';
 
 interface AssetInspectorPanelProps {
   asset: TrackAsset | null;
@@ -33,12 +26,7 @@ export function AssetInspectorPanel({
   if (!asset) return null;
 
   const isHeli = asset.domain === 'helicopter';
-  const localWind = sampleWindAt(
-    windGrid,
-    asset.lat,
-    asset.lon,
-    isHeli ? '80m' : '10m',
-  );
+  const localWind = sampleWindAt(windGrid, asset.lat, asset.lon, isHeli ? '80m' : '10m');
   const isFollowing = followAssetId === asset.id;
 
   const standardizedPayload = isHeli
@@ -138,14 +126,10 @@ export function AssetInspectorPanel({
             </div>
           </div>
           <div className="bg-slate-50 dark:bg-[#0B1120] p-3">
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">
-              Heading / Track
-            </div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">Heading / Track</div>
             <div className="mt-0.5 text-lg font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">
               {String(Math.round(asset.headingDeg)).padStart(3, '0')}°
-              <span className="ml-1 text-xs font-normal text-slate-500 dark:text-slate-400">
-                T
-              </span>
+              <span className="ml-1 text-xs font-normal text-slate-500 dark:text-slate-400">T</span>
             </div>
           </div>
           <div className="bg-slate-50 dark:bg-[#0B1120] p-3">
@@ -199,15 +183,11 @@ export function AssetInspectorPanel({
           </div>
           <div className="flex items-center justify-between gap-2">
             <span className="text-slate-500 dark:text-slate-400">Operator</span>
-            <span className="text-slate-900 dark:text-slate-100 text-right">
-              {asset.operator}
-            </span>
+            <span className="text-slate-900 dark:text-slate-100 text-right">{asset.operator}</span>
           </div>
           <div className="flex items-center justify-between gap-2">
             <span className="text-slate-500 dark:text-slate-400">Status</span>
-            <span className="text-slate-900 dark:text-slate-100 text-right">
-              {asset.navStatus}
-            </span>
+            <span className="text-slate-900 dark:text-slate-100 text-right">{asset.navStatus}</span>
           </div>
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400">

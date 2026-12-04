@@ -337,7 +337,7 @@ export const INITIAL_FLEET: TrackAsset[] = [
     operator: 'Thai Offshore Marine',
     sourceAdapter: 'AISstream / Sim',
     trail: [
-      [7.30, 100.67],
+      [7.3, 100.67],
       [7.31, 100.69],
       [7.31, 100.71],
     ],
@@ -467,7 +467,7 @@ export const INITIAL_FLEET: TrackAsset[] = [
     sourceAdapter: 'OpenSky / ADS-B Sim',
     trail: [
       [8.55, 99.98],
-      [8.70, 100.38],
+      [8.7, 100.38],
       [8.85, 100.78],
     ],
     waypoints: [
@@ -617,8 +617,7 @@ export const INITIAL_GEOFENCES: GeofenceZone[] = [
   {
     id: 'gf-laem-chabang-speed',
     name: 'Laem Chabang Approach Speed Limit',
-    description:
-      'Enforces 12.0 kt maximum vessel speed in the Upper Gulf port approach corridor.',
+    description: 'Enforces 12.0 kt maximum vessel speed in the Upper Gulf port approach corridor.',
     geometry: {
       kind: 'polygon',
       rings: [
@@ -643,8 +642,7 @@ export const INITIAL_GEOFENCES: GeofenceZone[] = [
   {
     id: 'gf-songkhla-loiter',
     name: 'Songkhla Supply Staging Box',
-    description:
-      'Flags supply vessels loitering inside the staging anchor box beyond threshold.',
+    description: 'Flags supply vessels loitering inside the staging anchor box beyond threshold.',
     geometry: {
       kind: 'polygon',
       rings: [
@@ -759,7 +757,7 @@ export const API_ADAPTER_CATALOG: ApiAdapterProfile[] = [
         longitude: 101.44,
       },
       Message: {
-        PositionReport: {Sog: 12.4, Cog: 18.0, TrueHeading: 18},
+        PositionReport: { Sog: 12.4, Cog: 18.0, TrueHeading: 18 },
       },
     },
   },
@@ -897,4 +895,3 @@ export const API_ADAPTER_CATALOG: ApiAdapterProfile[] = [
     },
   },
 ];
-

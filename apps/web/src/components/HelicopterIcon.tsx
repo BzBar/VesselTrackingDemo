@@ -2,7 +2,7 @@ interface HelicopterIconProps {
   className?: string;
 }
 
-export function HelicopterIcon({className = 'w-4 h-4'}: HelicopterIconProps) {
+export function HelicopterIcon({ className = 'w-4 h-4' }: HelicopterIconProps) {
   return (
     <svg
       viewBox="0 0 24 24"

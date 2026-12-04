@@ -1,4 +1,4 @@
-import type {GeofenceGeometry, WindGridPayload} from '../types/tracking.ts';
+import type { GeofenceGeometry, WindGridPayload } from '../types/tracking.ts';
 
 const EARTH_RADIUS_KM = 6371.0088;
 const KM_PER_NAUTICAL_MILE = 1.852;
@@ -35,19 +35,12 @@ export function haversineDistanceNm(
   return haversineDistanceKm(lat1, lon1, lat2, lon2) / KM_PER_NAUTICAL_MILE;
 }
 
-export function computeBearingDeg(
-  lat1: number,
-  lon1: number,
-  lat2: number,
-  lon2: number,
-): number {
+export function computeBearingDeg(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const phi1 = toRad(lat1);
   const phi2 = toRad(lat2);
   const dLambda = toRad(lon2 - lon1);
   const y = Math.sin(dLambda) * Math.cos(phi2);
-  const x =
-    Math.cos(phi1) * Math.sin(phi2) -
-    Math.sin(phi1) * Math.cos(phi2) * Math.cos(dLambda);
+  const x = Math.cos(phi1) * Math.sin(phi2) - Math.sin(phi1) * Math.cos(phi2) * Math.cos(dLambda);
   return (toDeg(Math.atan2(y, x)) + 360) % 360;
 }
 
@@ -60,8 +53,7 @@ function pointInRing(lat: number, lon: number, ring: Array<[number, number]>): b
     const yj = ring[j][0];
 
     const intersect =
-      yi > lat !== yj > lat &&
-      lon < ((xj - xi) * (lat - yi)) / (yj - yi + 1e-12) + xi;
+      yi > lat !== yj > lat && lon < ((xj - xi) * (lat - yi)) / (yj - yi + 1e-12) + xi;
     if (intersect) inside = !inside;
   }
   return inside;
@@ -73,12 +65,7 @@ export function isPointInsideGeometry(
   geometry: GeofenceGeometry,
 ): boolean {
   if (geometry.kind === 'circle') {
-    const distNm = haversineDistanceNm(
-      lat,
-      lon,
-      geometry.center[0],
-      geometry.center[1],
-    );
+    const distNm = haversineDistanceNm(lat, lon, geometry.center[0], geometry.center[1]);
     return distNm <= geometry.radiusNm;
   }
 
@@ -142,9 +129,7 @@ export function computePolygonAreaSqKm(ring: Array<[number, number]>): number {
   for (let i = 0; i < n; i++) {
     const [lat1, lon1] = ring[i];
     const [lat2, lon2] = ring[(i + 1) % n];
-    areaRad +=
-      toRad(lon2 - lon1) *
-      (2 + Math.sin(toRad(lat1)) + Math.sin(toRad(lat2)));
+    areaRad += toRad(lon2 - lon1) * (2 + Math.sin(toRad(lat1)) + Math.sin(toRad(lat2)));
   }
   return Math.abs((areaRad * EARTH_RADIUS_KM * EARTH_RADIUS_KM) / 2);
 }
@@ -202,7 +187,7 @@ export function sampleWindAt(
   altitudeMode: '10m' | '80m',
 ): SampledWind | null {
   if (!grid || grid.points.length === 0) return null;
-  const {latMin, latMax, lonMin, lonMax} = grid.bounds;
+  const { latMin, latMax, lonMin, lonMax } = grid.bounds;
   if (lat < latMin || lat > latMax || lon < lonMin || lon > lonMax) {
     return null;
   }
@@ -232,19 +217,13 @@ export function sampleWindAt(
   const p11 = vecAt(r0 + 1, c0 + 1);
 
   const u =
-    (1 - tx) * (1 - ty) * p00.u +
-    tx * (1 - ty) * p10.u +
-    (1 - tx) * ty * p01.u +
-    tx * ty * p11.u;
+    (1 - tx) * (1 - ty) * p00.u + tx * (1 - ty) * p10.u + (1 - tx) * ty * p01.u + tx * ty * p11.u;
   const v =
-    (1 - tx) * (1 - ty) * p00.v +
-    tx * (1 - ty) * p10.v +
-    (1 - tx) * ty * p01.v +
-    tx * ty * p11.v;
+    (1 - tx) * (1 - ty) * p00.v + tx * (1 - ty) * p10.v + (1 - tx) * ty * p01.v + tx * ty * p11.v;
 
   const speedKts = Math.hypot(u, v);
   const flowBearing = (toDeg(Math.atan2(u, v)) + 360) % 360;
   const dirDeg = Math.round((flowBearing + 180) % 360);
 
-  return {u, v, speedKts, dirDeg};
+  return { u, v, speedKts, dirDeg };
 }

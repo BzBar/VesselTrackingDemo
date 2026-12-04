@@ -1,12 +1,12 @@
-import {describe, expect, it, vi} from 'vitest';
-import {loadRuntimeConfig, profileBadge} from './runtimeConfig.ts';
+import { describe, expect, it, vi } from 'vitest';
+import { loadRuntimeConfig, profileBadge } from './runtimeConfig.ts';
 
 const respond = (body: unknown, status = 200) =>
-  vi.fn().mockResolvedValue(new Response(JSON.stringify(body), {status}));
+  vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status }));
 
 describe('loadRuntimeConfig', () => {
   it('returns the config served by /api/v1/config/public', async () => {
-    const body = {profile: 'enterprise_test', features: {simulator: true}, version: 'abc1234'};
+    const body = { profile: 'enterprise_test', features: { simulator: true }, version: 'abc1234' };
     const fetchFn = respond(body);
     expect(await loadRuntimeConfig(fetchFn)).toEqual(body);
     expect(fetchFn).toHaveBeenCalledWith('/api/v1/config/public');
@@ -14,15 +14,19 @@ describe('loadRuntimeConfig', () => {
 
   it('falls back when the endpoint is unreachable', async () => {
     const fetchFn = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));
-    expect(await loadRuntimeConfig(fetchFn)).toEqual({profile: null, features: {}, version: null});
+    expect(await loadRuntimeConfig(fetchFn)).toEqual({
+      profile: null,
+      features: {},
+      version: null,
+    });
   });
 
   it('falls back on a non-2xx response', async () => {
-    expect((await loadRuntimeConfig(respond({error: 'nope'}, 404))).profile).toBeNull();
+    expect((await loadRuntimeConfig(respond({ error: 'nope' }, 404))).profile).toBeNull();
   });
 
   it('falls back on an unknown profile', async () => {
-    const fetchFn = respond({profile: 'staging', features: {}, version: '1'});
+    const fetchFn = respond({ profile: 'staging', features: {}, version: '1' });
     expect((await loadRuntimeConfig(fetchFn)).profile).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
-import {useState} from 'react';
-import {X} from 'lucide-react';
+import { useState } from 'react';
+import { X } from 'lucide-react';
 import type {
   AlertSeverity,
   AssetType,
@@ -48,9 +48,7 @@ export function GeofenceRuleModal({
   onSave,
   onCancel,
 }: GeofenceRuleModalProps) {
-  const [name, setName] = useState(
-    initialZone?.name ?? 'Custom Thailand Zone',
-  );
+  const [name, setName] = useState(initialZone?.name ?? 'Custom Thailand Zone');
   const [description, setDescription] = useState(
     initialZone?.description ?? 'Spatial monitoring rule inside Thailand EEZ',
   );
@@ -63,18 +61,12 @@ export function GeofenceRuleModal({
   const [targetValues, setTargetValues] = useState<string[]>(
     initialZone?.targetValues ?? ['Third-Party Transit'],
   );
-  const [maxSpeedKts, setMaxSpeedKts] = useState<number>(
-    initialZone?.maxSpeedKts ?? 12,
-  );
+  const [maxSpeedKts, setMaxSpeedKts] = useState<number>(initialZone?.maxSpeedKts ?? 12);
   const [maxLoiterMinutes, setMaxLoiterMinutes] = useState<number>(
     initialZone?.maxLoiterMinutes ?? 5,
   );
-  const [severity, setSeverity] = useState<AlertSeverity>(
-    initialZone?.severity ?? 'warning',
-  );
-  const [color, setColor] = useState<string>(
-    initialZone?.color ?? '#06B6D4',
-  );
+  const [severity, setSeverity] = useState<AlertSeverity>(initialZone?.severity ?? 'warning');
+  const [color, setColor] = useState<string>(initialZone?.color ?? '#06B6D4');
 
   const toggleTargetValue = (val: string) => {
     setTargetValues((prev) =>
@@ -108,8 +100,7 @@ export function GeofenceRuleModal({
       targetMode,
       targetValues: targetMode === 'all' ? [] : targetValues,
       maxSpeedKts: ruleType === 'speed_limit' ? maxSpeedKts : undefined,
-      maxLoiterMinutes:
-        ruleType === 'loiter_limit' ? maxLoiterMinutes : undefined,
+      maxLoiterMinutes: ruleType === 'loiter_limit' ? maxLoiterMinutes : undefined,
       severity,
       enabled: initialZone?.enabled ?? true,
       color,
@@ -139,7 +130,10 @@ export function GeofenceRuleModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4 max-h-[80vh] overflow-y-auto ops-scroll">
+        <form
+          onSubmit={handleSubmit}
+          className="p-5 space-y-4 max-h-[80vh] overflow-y-auto ops-scroll"
+        >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
@@ -300,9 +294,7 @@ export function GeofenceRuleModal({
                       />
                       <span>{asset.name}</span>
                     </span>
-                    <span className="font-mono text-[11px] text-slate-500">
-                      {asset.callsign}
-                    </span>
+                    <span className="font-mono text-[11px] text-slate-500">{asset.callsign}</span>
                   </label>
                 ))}
             </div>
@@ -330,7 +322,7 @@ export function GeofenceRuleModal({
                     key={c}
                     type="button"
                     onClick={() => setColor(c)}
-                    style={{backgroundColor: c}}
+                    style={{ backgroundColor: c }}
                     className={`w-5 h-5 rounded-full transition-transform ${
                       color === c
                         ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-[#0F172A] scale-110'
