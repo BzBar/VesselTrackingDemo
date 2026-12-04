@@ -309,8 +309,13 @@ class Basemap(Base):
     __table_args__ = (
         enum_check("kind", BASEMAP_KINDS),
         CheckConstraint("theme IN ('light', 'dark')", name="theme_valid"),
-        # At most one default basemap.
-        Index("uq_basemaps_default", "is_default", unique=True, postgresql_where="is_default"),
+        # At most one default basemap per theme (NULL theme = any theme, one default too).
+        Index(
+            "uq_basemaps_default_theme",
+            func.coalesce(text("theme"), ""),
+            unique=True,
+            postgresql_where="is_default",
+        ),
     )
     id: Pk = uuid_pk()
     label: Mapped[str] = mapped_column(Text)

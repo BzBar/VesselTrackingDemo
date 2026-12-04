@@ -23,7 +23,19 @@ from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from vtc_api import audit_view, auth, gis, rbac, sources, users, weather
+from vtc_api import (
+    audit_view,
+    auth,
+    basemaps,
+    bookmarks,
+    geofences,
+    gis,
+    layers,
+    rbac,
+    sources,
+    users,
+    weather,
+)
 from vtc_api.audit import audit
 from vtc_api.net.safe_fetch import EgressSettings, safe_fetch
 from vtc_api.net.upstream import UpstreamError
@@ -63,6 +75,10 @@ api_v1.include_router(audit_view.router)
 api_v1.include_router(weather.router)
 api_v1.include_router(gis.router)
 api_v1.include_router(sources.router)
+api_v1.include_router(geofences.router)
+api_v1.include_router(bookmarks.router)
+api_v1.include_router(layers.router)
+api_v1.include_router(basemaps.router)
 
 
 def configure_logging() -> None:
@@ -254,7 +270,8 @@ def create_app(settings: Settings, probes: Mapping[str, Probe] | None = None) ->
     app.state.settings = settings
     app.state.redis = redis
     app.state.db = async_sessionmaker(engine, expire_on_commit=False)
-    app.state.fetch = functools.partial(safe_fetch, settings=EgressSettings())  # tests swap it
+    app.state.egress = EgressSettings()  # INTERNAL_ALLOWLIST also gates http config URLs
+    app.state.fetch = functools.partial(safe_fetch, settings=app.state.egress)  # tests swap it
 
     @app.exception_handler(HTTPException)
     async def http_error(_: Request, exc: HTTPException) -> JSONResponse:

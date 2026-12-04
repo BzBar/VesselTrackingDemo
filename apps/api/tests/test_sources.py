@@ -217,3 +217,118 @@ async def test_needs_data_sources_permission(
         internet(c, up)
         assert (await run(c, sid)).status_code == status
         assert up.seen == []
+
+
+# --- CRUD (T-109) ---
+
+SOURCES = "/api/v1/sources"
+
+
+def source(**over: Any) -> dict[str, Any]:
+    return {
+        "alias": f"feed-{uuid.uuid4().hex[:8]}",
+        "adapter_kind": "opensky",
+        "domain": "helicopter",
+        "endpoint_url": f"https://{FEED}/api/states/all",
+        **over,
+    }
+
+
+async def stored_secret(pg_url: str, source_id: str) -> bytes | None:
+    [(enc,)] = await sql(pg_url, "SELECT secret_enc FROM data_sources WHERE id = :i", i=source_id)
+    return None if enc is None else Fernet(KEY).decrypt(enc)
+
+
+async def test_secret_is_write_only(admin: httpx.AsyncClient, pg_url: str, redis_url: str) -> None:
+    from test_config import published
+
+    async with published(redis_url) as messages:
+        with capture_logs() as logs:
+            r = await admin.post(SOURCES, json=source(secret=SECRET), headers=csrf(admin))
+            assert r.status_code == 201, r.text
+            sid = r.json()["id"]
+            assert r.json()["has_secret"] is True
+            body = source(alias="renamed", enabled=True)  # no `secret`: keep it
+            r2 = await admin.put(f"{SOURCES}/{sid}", json=body, headers=csrf(admin))
+            listed = await admin.get(SOURCES, params={"limit": 200})
+            got = await admin.get(f"{SOURCES}/{sid}")
+            toggled = await admin.post(f"{SOURCES}/{sid}/toggle", headers=csrf(admin))
+    assert (r2.json()["alias"], r2.json()["has_secret"], r2.json()["enabled"]) == (
+        "renamed",
+        True,
+        True,
+    )
+    assert toggled.json()["enabled"] is False
+    assert await stored_secret(pg_url, sid) == SECRET.encode()
+    audit_json = json.dumps(await audit_rows(pg_url, sid))
+    for text_ in (r.text, r2.text, listed.text, got.text, toggled.text, repr(logs), audit_json):
+        assert SECRET not in text_
+    assert SECRET not in json.dumps(messages)
+    assert [a for a, _ in await audit_rows(pg_url, sid)] == [
+        "source_created",
+        *["source_updated"] * 2,
+    ]
+    assert [m["action"] for m in messages] == ["created", "updated", "updated"]
+    # null clears; a new value replaces.
+    r = await admin.put(f"{SOURCES}/{sid}", json=source(secret=None), headers=csrf(admin))
+    assert r.json()["has_secret"] is False and await stored_secret(pg_url, sid) is None
+    await admin.put(f"{SOURCES}/{sid}", json=source(secret="new-one"), headers=csrf(admin))
+    assert await stored_secret(pg_url, sid) == b"new-one"
+    assert (await admin.delete(f"{SOURCES}/{sid}", headers=csrf(admin))).status_code == 204
+    assert (await admin.get(f"{SOURCES}/{sid}")).status_code == 404
+    assert (await audit_rows(pg_url, sid))[-1][0] == "source_deleted"
+
+
+async def test_api_created_secret_is_used_by_source_test(admin: httpx.AsyncClient) -> None:
+    r = await admin.post(SOURCES, json=source(secret=SECRET), headers=csrf(admin))
+    up = serve(OPENSKY)
+    internet(admin, up)
+    assert (await run(admin, r.json()["id"])).status_code == 200
+    assert up.seen[0].headers["Authorization"] == f"Bearer {SECRET}"
+
+
+@pytest.mark.parametrize(
+    ("over", "message"),
+    [
+        ({"endpoint_url": f"http://{FEED}/x", "secret": SECRET}, "needs https"),
+        ({"endpoint_url": f"https://u:p@{FEED}/x"}, "no credentials"),
+        ({"endpoint_url": "ftp://feed.test/x"}, "http(s)"),
+        ({"endpoint_url": f"https://{FEED}/x?api_key=abc"}, "not the URL"),
+        ({"config": {"headers": {"X-Api-Key": "abc"}}}, "credentials"),
+        ({"adapter_kind": "nope"}, "adapter_kind"),
+        ({"poll_interval_s": 0}, "poll_interval_s"),
+    ],
+)
+async def test_source_validation(
+    admin: httpx.AsyncClient, over: dict[str, Any], message: str
+) -> None:
+    r = await admin.post(SOURCES, json=source(**over), headers=csrf(admin))
+    assert r.status_code == 422 and message in r.text, r.text
+    assert SECRET not in r.text
+
+
+async def test_rollback_publishes_nothing(
+    admin: httpx.AsyncClient, pg_url: str, redis_url: str
+) -> None:
+    from test_config import published
+
+    body = source()
+    assert (await admin.post(SOURCES, json=body, headers=csrf(admin))).status_code == 201
+    async with published(redis_url) as messages:
+        r = await admin.post(SOURCES, json=body, headers=csrf(admin))  # duplicate alias
+    assert r.status_code == 409
+    assert messages == []
+
+
+@pytest.mark.parametrize("role", ["gis_admin", "dispatcher"])
+async def test_source_crud_needs_system_admin(
+    settings: dict[str, Any], pg_url: str, role: str
+) -> None:
+    sid = await add_source(pg_url)
+    async with client(create_app(make_settings(**settings, secrets_key=KEY))) as c:
+        await login(c, await add_user(pg_url, role))
+        assert (await c.get(SOURCES)).status_code == 403
+        assert (await c.post(SOURCES, json=source(), headers=csrf(c))).status_code == 403
+        assert (await c.put(f"{SOURCES}/{sid}", json=source(), headers=csrf(c))).status_code == 403
+        assert (await c.post(f"{SOURCES}/{sid}/toggle", headers=csrf(c))).status_code == 403
+        assert (await c.delete(f"{SOURCES}/{sid}", headers=csrf(c))).status_code == 403

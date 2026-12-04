@@ -103,6 +103,25 @@ def test_every_api_route_declares_access() -> None:
         ("POST", "/api/v1/gis/arcgis/probe"): "gis:manage",
         ("GET", "/api/v1/gis/arcgis/feature"): "gis:manage",
         ("POST", "/api/v1/sources/{source_id}/test"): "data_sources:manage",
+        **crud("/api/v1/sources", "{source_id}", "data_sources:manage", "data_sources:manage"),
+        ("POST", "/api/v1/sources/{source_id}/toggle"): "data_sources:manage",
+        **crud("/api/v1/geofences", "{geofence_id}", "map:view", "geofences:manage"),
+        ("POST", "/api/v1/geofences/import/shapefile"): "geofences:manage",
+        **crud("/api/v1/bookmarks", "{bookmark_id}", "bookmarks:personal", "bookmarks:personal"),
+        **crud("/api/v1/gis/layers", "{layer_id}", "map:view", "gis:manage"),
+        ("GET", "/api/v1/gis/layers/{layer_id}/features"): "map:view",
+        **crud("/api/v1/basemaps", "{basemap_id}", "map:view", "gis:manage"),
+    }
+
+
+def crud(path: str, item: str, read: str, write: str) -> dict[tuple[str, str], str]:
+    one = f"{path}/{item}"
+    return {
+        ("GET", path): read,
+        ("GET", one): read,
+        ("POST", path): write,
+        ("PUT", one): write,
+        ("DELETE", one): write,
     }
 
 

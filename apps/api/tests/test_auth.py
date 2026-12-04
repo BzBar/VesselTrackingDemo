@@ -332,6 +332,18 @@ def test_no_http_path_creates_users_without_an_admin() -> None:
         "/api/v1/users/{user_id}/erase": "users:manage",
         "/api/v1/gis/arcgis/probe": "gis:manage",
         "/api/v1/sources/{source_id}/test": "data_sources:manage",
+        "/api/v1/sources": "data_sources:manage",
+        "/api/v1/sources/{source_id}": "data_sources:manage",
+        "/api/v1/sources/{source_id}/toggle": "data_sources:manage",
+        "/api/v1/geofences": "geofences:manage",
+        "/api/v1/geofences/{geofence_id}": "geofences:manage",
+        "/api/v1/geofences/import/shapefile": "geofences:manage",
+        "/api/v1/bookmarks": "bookmarks:personal",
+        "/api/v1/bookmarks/{bookmark_id}": "bookmarks:personal",
+        "/api/v1/gis/layers": "gis:manage",
+        "/api/v1/gis/layers/{layer_id}": "gis:manage",
+        "/api/v1/basemaps": "gis:manage",
+        "/api/v1/basemaps/{basemap_id}": "gis:manage",
     }
 
 
