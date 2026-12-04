@@ -12,7 +12,7 @@ Source: [SPEC.md](../../SPEC.md) §8. Size: S ≤ 0.5d, M ≤ 1d, L ≤ 2d. Stat
 | [T-004](T-004-web-app-move.md) | Move SPA into apps/web, self-host fonts, env config | core | M | T-003 | coding-agent | no |
 | [T-005](T-005-ci-pipeline.md) | CI pipeline | core | S | T-002 | main | no |
 | [T-006](T-006-docker-compose.md) | Docker Compose for the on-prem stack | core | M | T-002 | coding-agent | no |
-| [T-007](T-007-env-profiles-branching.md) | Environment profiles and branch strategy | core | M | T-006, T-005 | coding-agent | yes |
+| [T-007](T-007-env-profiles-branching.md) | Environment profiles and branch strategy | core | M | T-006, T-005, T-101 | coding-agent | yes |
 
 ## Phase C1 Backend core
 
@@ -89,6 +89,7 @@ graph LR
   T002[T-002] --> T006[T-006]
   T006[T-006] --> T007[T-007]
   T005[T-005] --> T007[T-007]
+  T101[T-101] --> T007[T-007]
   T006[T-006] --> T101[T-101]
   T101[T-101] --> T102[T-102]
   T102[T-102] --> T103[T-103]
@@ -148,8 +149,8 @@ One codebase, environment profiles (SPEC §5.10). Finish the **Core track** on t
 4. [T-003](T-003-domain-python-fixtures.md) Port domain logic to Python with shared fixtures (L, coding-agent)
 5. [T-004](T-004-web-app-move.md) Move SPA into apps/web, self-host fonts, env config (M, coding-agent)
 6. [T-006](T-006-docker-compose.md) Docker Compose for the on-prem stack (M, coding-agent)
-7. [T-007](T-007-env-profiles-branching.md) Environment profiles and branch strategy (M, coding-agent, audit)
-8. [T-101](T-101-fastapi-skeleton.md) FastAPI skeleton with hardening (M, coding-agent, audit)
+7. [T-101](T-101-fastapi-skeleton.md) FastAPI skeleton with hardening (M, coding-agent, audit)
+8. [T-007](T-007-env-profiles-branching.md) Environment profiles and branch strategy (M, coding-agent, audit)
 9. [T-102](T-102-db-schema-migrations.md) Database schema and Alembic migrations (L, coding-agent, audit)
 10. [T-103](T-103-local-auth.md) Local authentication with sessions and AuthProvider abstraction (L, coding-agent, audit)
 11. [T-104](T-104-rbac.md) RBAC dependencies, permission matrix, user management (M, coding-agent, audit)

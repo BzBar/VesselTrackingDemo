@@ -6,7 +6,7 @@
 | Phase | C0 Foundation |
 | Size | M (≤ 1 day) |
 | Status | todo |
-| Depends on | [T-006](T-006-docker-compose.md), [T-005](T-005-ci-pipeline.md) |
+| Depends on | [T-006](T-006-docker-compose.md), [T-005](T-005-ci-pipeline.md), [T-101](T-101-fastapi-skeleton.md) |
 | Blocks | [T-408](T-408-enterprise-test-env.md) |
 | Agent | `coding-agent` |
 | Audit | `audit-agent` required (security/server/data) |

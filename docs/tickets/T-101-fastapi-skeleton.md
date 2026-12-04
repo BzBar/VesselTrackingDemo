@@ -7,7 +7,7 @@
 | Size | M (≤ 1 day) |
 | Status | todo |
 | Depends on | [T-006](T-006-docker-compose.md) |
-| Blocks | [T-102](T-102-db-schema-migrations.md), [T-106](T-106-safe-fetch.md), [T-402](T-402-observability.md) |
+| Blocks | [T-007](T-007-env-profiles-branching.md), [T-102](T-102-db-schema-migrations.md), [T-106](T-106-safe-fetch.md), [T-402](T-402-observability.md) |
 | Agent | `coding-agent` |
 | Audit | `audit-agent` required (security/server/data) |
 
