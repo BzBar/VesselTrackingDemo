@@ -7,7 +7,7 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
-from sqlalchemy import Row, text
+from sqlalchemy import Row, make_url, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from testcontainers.community.postgres import PostgresContainer
@@ -21,6 +21,13 @@ TABLES = {
     "users", "roles", "user_roles", "audit_log", "assets", "data_sources", "geofences",
     "alerts", "gis_layers", "gis_features", "basemaps", "bookmarks", "facilities",
 }  # fmt: skip
+APP_PASSWORD = "app-role-test-pw"  # runtime role vtc_app (migration 0002)
+
+
+def as_app(url: str) -> str:
+    """Same database, logged in as the runtime role."""
+    u = make_url(url).set(username="vtc_app", password=APP_PASSWORD)
+    return u.render_as_string(hide_password=False)
 
 
 def query(url: str, sql: str, **params: Any) -> list[Row[Any]]:
@@ -52,6 +59,7 @@ def db_url(server_url: str, monkeypatch: pytest.MonkeyPatch) -> str:
     query(f"{base}/postgres", f"CREATE DATABASE {name}")
     url = f"{base}/{name}"
     monkeypatch.setenv("DATABASE_URL", url)
+    monkeypatch.setenv("VTC_APP_DB_PASSWORD", APP_PASSWORD)
     monkeypatch.delenv("APP_PROFILE", raising=False)
     return url
 
@@ -135,6 +143,49 @@ def test_audit_log_is_append_only(migrated: str) -> None:
     with pytest.raises(DBAPIError, match="append-only"):
         query(migrated, "TRUNCATE audit_log")
     assert query(migrated, "SELECT count(*) FROM audit_log")[0][0] == 1
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "UPDATE audit_log SET action = 'x'",
+        "DELETE FROM audit_log",
+        "TRUNCATE audit_log",
+        "ALTER TABLE audit_log DISABLE TRIGGER audit_log_append_only",
+        "DROP TRIGGER audit_log_append_only ON audit_log",
+        "DROP TABLE audit_log",
+        "CREATE TABLE x (id int)",
+        "ALTER TABLE users ADD COLUMN x int",
+    ],
+)
+def test_runtime_role_cannot_touch_audit_rows_or_ddl(migrated: str, sql: str) -> None:
+    app = as_app(migrated)
+    query(app, "INSERT INTO audit_log (action, entity) VALUES ('login', 'user')")
+    with pytest.raises(DBAPIError, match="permission denied|must be (the )?owner"):
+        query(app, sql)
+    assert query(app, "SELECT count(*) FROM audit_log")[0][0] == 1
+
+
+def test_runtime_role_has_dml_on_other_tables(migrated: str) -> None:
+    app = as_app(migrated)
+    query(app, "INSERT INTO assets (domain, identifier) VALUES ('vessel', '1')")
+    query(app, "UPDATE assets SET name = 'n'")
+    query(app, "DELETE FROM assets")
+    query(app, "SELECT purge_expired_alerts()")
+    with pytest.raises(DBAPIError, match="permission denied"):
+        query(app, "SELECT * FROM alembic_version")
+
+
+def test_downgrade_0002_removes_grants_and_column_then_upgrade_restores(migrated: str) -> None:
+    alembic_cli(["downgrade", "0001"])
+    with pytest.raises(DBAPIError, match="permission denied"):
+        query(as_app(migrated), "SELECT 1 FROM users")
+    cols = "SELECT column_name FROM information_schema.columns WHERE table_name = 'audit_log'"
+    assert "user_agent" not in {r[0] for r in query(migrated, cols)}
+    alembic_cli(["upgrade", "head"])
+    assert "user_agent" in {r[0] for r in query(migrated, cols)}
+    query(as_app(migrated), "SELECT 1 FROM users")
+    alembic_cli(["check"])
 
 
 def test_purge_expired_alerts_deletes_only_resolved_older_than_one_year(migrated: str) -> None:

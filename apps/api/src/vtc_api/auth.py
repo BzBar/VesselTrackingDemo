@@ -35,6 +35,7 @@ from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.exceptions import HTTPException
 
+from vtc_api.audit import audit
 from vtc_api.db import get_db
 from vtc_api.db.models import Role, User, UserRole
 from vtc_api.passwords import MAX_LENGTH, hasher
@@ -212,6 +213,7 @@ async def current_user(request: Request, db: Db) -> CurrentUser:
         await state(request)[1].delete(session_key(sid))
         raise HTTPException(401, "Not authenticated")
     user, roles = row
+    request.state.user_id = user.id  # audit actor
     return CurrentUser(
         id=user.id,
         email=user.email,
@@ -287,7 +289,12 @@ async def login(body: LoginBody, request: Request, response: Response, db: Db) -
     provider: AuthProvider = LocalAuthProvider()
     user = await provider.authenticate(db, email, body.password)
     if user is None:
-        log.info("login_failed", ip=ip)  # T-105 audit hook: login_failed
+        # Targeted account id (no email in audit rows); the actor stays unknown.
+        target = await db.scalar(select(User.id).where(func.lower(User.email) == email))
+        locked = await redis.exists(lock_key)  # this failure used the last allowed attempt
+        await audit(db, request, "login_locked" if locked else "login_failed", "user", target)
+        await db.commit()
+        log.info("login_failed", ip=ip)
         raise HTTPException(401, INVALID_LOGIN)
 
     await redis.delete(account_key, lock_key)  # a correct Nth guess must not stay locked
@@ -302,6 +309,8 @@ async def login(body: LoginBody, request: Request, response: Response, db: Db) -
     )
     user.last_login_at = datetime.now(UTC)
     me = Me(id=user.id, email=user.email, display_name=user.display_name, roles=roles)
+    request.state.user_id = user.id
+    await audit(db, request, "login_succeeded", "user", user.id)
     await db.commit()
 
     if old := request.cookies.get(SESSION_COOKIE):  # rotate: never reuse a pre-login id
@@ -315,19 +324,24 @@ async def login(body: LoginBody, request: Request, response: Response, db: Db) -
     set_cookie(request, response, SESSION_COOKIE, sid)
     set_cookie(request, response, CSRF_COOKIE, csrf_for(settings, sid))
     response.headers["Cache-Control"] = "no-store"
-    log.info("login_succeeded", user_id=str(me.id), ip=ip)  # T-105 audit hook: login_succeeded
+    log.info("login_succeeded", user_id=str(me.id), ip=ip)
     return me
 
 
 @router.post("/logout", status_code=204)
 async def logout(
-    request: Request, response: Response, user: Annotated[CurrentUser, Depends(current_user)]
+    request: Request,
+    response: Response,
+    db: Db,
+    user: Annotated[CurrentUser, Depends(current_user)],
 ) -> None:
     _, redis = state(request)
+    # Session first: logging out must work even when the audit write fails (500, still out).
     await redis.delete(session_key(user.session_id))
     for name in (SESSION_COOKIE, CSRF_COOKIE):
         response.delete_cookie(name, path="/")
-    log.info("logout", user_id=str(user.id))  # T-105 audit hook: logout
+    await audit(db, request, "logout", "user", user.id)
+    await db.commit()
 
 
 @router.get("/me")

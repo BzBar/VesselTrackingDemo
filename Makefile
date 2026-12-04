@@ -89,6 +89,10 @@ certs: ## Generate a self-signed dev TLS cert for the proxy (not committed)
 up: ## Build and start base+dev stack (needs infra/compose/.env and `make certs`)
 	@test -f infra/compose/.env || { echo "Missing infra/compose/.env: cp infra/compose/.env.example infra/compose/.env"; exit 1; }
 	@test "$(STACK)" != dev || test -f $(CERTS)/tls.crt || { echo "Missing TLS cert: run make certs"; exit 1; }
+	@# Runtime DB role password: generate once if empty (last line wins in env files). Never printed.
+	@grep -q '^VTC_APP_DB_PASSWORD=.' infra/compose/.env || { \
+		printf '\nVTC_APP_DB_PASSWORD=%s\n' "$$(od -An -tx1 -N24 /dev/urandom | tr -d ' \n')" >> infra/compose/.env; \
+		echo "Generated VTC_APP_DB_PASSWORD in infra/compose/.env"; }
 	$(COMPOSE) up -d --build
 
 up-enterprise: ## Build and start base+enterprise stack (needs APP_PROFILE, TLS_CERT_DIR in .env)

@@ -16,6 +16,7 @@ from fastapi import FastAPI
 from redis import Redis
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
+from test_db import APP_PASSWORD, as_app
 from testcontainers.community.postgres import PostgresContainer
 from testcontainers.community.redis import RedisContainer
 from vtc_api import auth, cli, rbac
@@ -35,6 +36,7 @@ def pg_url() -> Iterator[str]:
     with container as pg, pytest.MonkeyPatch.context() as mp:
         url = pg.get_connection_url()
         mp.setenv("DATABASE_URL", url)
+        mp.setenv("VTC_APP_DB_PASSWORD", APP_PASSWORD)
         alembic_cli(["upgrade", "head"])
         yield url
 
@@ -61,7 +63,8 @@ def email(pg_url: str) -> str:
 
 @pytest.fixture
 def settings(pg_url: str, redis_url: str) -> dict[str, Any]:
-    return {"database_url": pg_url, "redis_url": redis_url}
+    # The app runs as the restricted runtime role, as in compose; setup SQL uses the owner.
+    return {"database_url": as_app(pg_url), "redis_url": redis_url}
 
 
 @pytest.fixture
@@ -326,6 +329,7 @@ def test_no_http_path_creates_users_without_an_admin() -> None:
         "/api/v1/users": "users:manage",
         "/api/v1/users/{user_id}": "users:manage",
         "/api/v1/users/{user_id}/roles": "users:manage",
+        "/api/v1/users/{user_id}/erase": "users:manage",
     }
 
 

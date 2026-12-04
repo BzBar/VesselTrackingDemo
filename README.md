@@ -36,7 +36,10 @@ Database: `make db-migrate` applies the Alembic migrations to `DATABASE_URL` (th
 this on start), `make db-seed` loads dev reference data (facilities, demo geofences, shared sector bookmarks,
 OSM/CARTO/Esri basemaps; refuses `APP_PROFILE=production`). `make db-downgrade` and `make db-revision MSG=...`
 roll back and autogenerate. Alerts resolved over 1 year ago are purged by `purge_expired_alerts()`; the worker
-(T-201) runs it daily. `audit_log` is append-only (UPDATE, DELETE and TRUNCATE are rejected). `make test` runs PostGIS integration tests in Docker; `make test-unit` skips them.
+(T-201) runs it daily. `audit_log` is append-only (UPDATE, DELETE and TRUNCATE are rejected).
+Migration 0002 creates the runtime role `vtc_app` (DML on app tables, only INSERT/SELECT on `audit_log`, owns
+nothing so no DDL and no trigger changes); it gets LOGIN with `VTC_APP_DB_PASSWORD` if that is set when migrating.
+The stack migrates as the owner (`MIGRATION_DATABASE_URL`) and serves as `vtc_app` (`DATABASE_URL`). `make test` runs PostGIS integration tests in Docker; `make test-unit` skips them.
 
 `/healthz` is liveness; `/readyz` checks PostgreSQL and Redis (503 names the one that is down).
 `APP_PROFILE` (`development` | `enterprise_test` | `production`) adds HSTS outside development and hides the docs in production.
@@ -47,6 +50,15 @@ Tunables: `SESSION_IDLE_MINUTES` (30), `SESSION_ABSOLUTE_HOURS` (12), `LOGIN_WIN
 `LOGIN_IP_MAX_FAILURES` (30), `LOCKOUT_MAX_FAILURES` (5), `LOCKOUT_MINUTES` (15). The first admin is created only
 from a shell (password prompted, or first stdin line; never argv): `uv run vtc-admin create-admin --email you@corp`,
 or on the stack `docker compose -f infra/compose/compose.yml -f infra/compose/compose.dev.yml --env-file infra/compose/.env exec fastapi vtc-admin create-admin --email you@corp`.
+
+Audit (T-105): every login, logout and user change writes one `audit_log` row in the same transaction (the
+change fails if the row cannot be written); any other mutating `/api/v1` request by a signed-in user gets a
+generic row (method, route template, status). Rows hold the actor's user id only, a redacted before/after diff
+(no secrets, emails or names), the IP truncated to /24 (IPv4) or /48 (IPv6), request id and user agent.
+System Admins read them with `GET /api/v1/audit?user_id=&action=&entity=&from=&to=&limit=&before_id=` and
+`GET /api/v1/audit/export.csv` (same filters, newest 50,000 rows, formula cells prefixed with `'`).
+PDPA erasure: `POST /api/v1/users/{id}/erase` pseudonymises the user (email `erased-<uuid>@invalid`, name and
+password removed, disabled, sessions ended); audit rows stay. Not allowed on yourself or the last active admin.
 
 ## Production build
 
@@ -63,7 +75,8 @@ Serve `apps/web/dist/` from any static host. Set `VITE_API_BASE_URL` at build ti
 **Prerequisites:** Docker with Compose v2, `make`, `openssl`.
 
 ```bash
-cp infra/compose/.env.example infra/compose/.env   # set POSTGRES_PASSWORD, SESSION_SECRET, SECRETS_KEY (and ADMIN_*)
+cp infra/compose/.env.example infra/compose/.env   # set POSTGRES_PASSWORD, SESSION_SECRET, SECRETS_KEY (and ADMIN_*);
+                       # make up generates VTC_APP_DB_PASSWORD (runtime DB role) if empty
 make certs             # self-signed dev cert in infra/compose/certs/ (not committed)
 make up                # build + start; then open https://localhost:8443
 make ps                # health of every service

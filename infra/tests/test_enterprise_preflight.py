@@ -21,8 +21,11 @@ def make_cert(cert_dir: Path, cn: str) -> Path:
     return cert_dir
 
 
+DB_PASSWORDS = "POSTGRES_PASSWORD=owner-pw\nVTC_APP_DB_PASSWORD=app-pw\n"
+
+
 def run(tmp_path: Path, env_file: str, **env: str) -> subprocess.CompletedProcess[str]:
-    (tmp_path / ".env").write_text(env_file)
+    (tmp_path / ".env").write_text(DB_PASSWORDS + env_file)  # later lines win
     return subprocess.run(
         ["sh", str(SCRIPT), str(tmp_path / ".env")],
         env={"PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin", **env},
@@ -76,3 +79,19 @@ def test_refuses_localhost_cert(tmp_path: Path) -> None:
 def test_refuses_missing_cert(tmp_path: Path) -> None:
     result = run(tmp_path, f"APP_PROFILE=production\nTLS_CERT_DIR={tmp_path / 'none'}\n")
     assert result.returncode != 0
+
+
+@pytest.mark.parametrize(
+    ("line", "message"),
+    [
+        ("VTC_APP_DB_PASSWORD=", "VTC_APP_DB_PASSWORD is not set"),
+        ("VTC_APP_DB_PASSWORD=owner-pw", "must differ from POSTGRES_PASSWORD"),
+    ],
+)
+def test_refuses_missing_or_owner_runtime_db_password(
+    tmp_path: Path, corp_cert: Path, line: str, message: str
+) -> None:
+    result = run(tmp_path, f"APP_PROFILE=production\nTLS_CERT_DIR={corp_cert}\n{line}\n")
+    assert result.returncode != 0
+    assert message in result.stderr
+    assert "owner-pw" not in result.stderr  # never echo secrets

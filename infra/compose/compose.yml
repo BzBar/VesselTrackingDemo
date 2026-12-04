@@ -4,7 +4,8 @@
 
 x-app-env: &app-env # SPEC §6.5, shared by api and worker
   APP_PROFILE: ${APP_PROFILE:-development}
-  DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-vtc}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in infra/compose/.env}@postgres:5432/${POSTGRES_DB:-vtc}
+  # Runtime role (migration 0002): DML only, INSERT/SELECT on audit_log, no DDL. `make up` generates the password.
+  DATABASE_URL: postgresql+asyncpg://vtc_app:${VTC_APP_DB_PASSWORD:?set VTC_APP_DB_PASSWORD in infra/compose/.env}@postgres:5432/${POSTGRES_DB:-vtc}
   REDIS_URL: redis://redis:6379/0
   SESSION_SECRET: ${SESSION_SECRET:-}
   SECRETS_KEY: ${SECRETS_KEY:-}
@@ -94,7 +95,8 @@ services:
       args:
         PACKAGE: vtc-api
     restart: unless-stopped
-    # Migrations (T-102) run first; a failed migration stops the container before it serves.
+    # Migrations (T-102) run first as the table owner (MIGRATION_DATABASE_URL); a failed migration stops
+    # the container before it serves. The owner URL is unset before uvicorn: the app only gets vtc_app.
     # Access lines come from the app's structlog JSON log (with request id), not uvicorn.
     # Trust X-Forwarded-* from any peer: only the proxy can reach this port (`fastapi` network, no
     # published port); web, legacy api and worker cannot reach it to forge forwarded headers.
@@ -103,12 +105,15 @@ services:
       - sh
       - -c
       - >-
-        python -m vtc_api.db upgrade head &&
+        DATABASE_URL="$$MIGRATION_DATABASE_URL" python -m vtc_api.db upgrade head &&
+        unset MIGRATION_DATABASE_URL VTC_APP_DB_PASSWORD &&
         exec uvicorn vtc_api.main:app --host 0.0.0.0 --port 8000
         --no-access-log --forwarded-allow-ips '*'
     environment:
       <<: *app-env
       API_PORT: '8000'
+      MIGRATION_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-vtc}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in infra/compose/.env}@postgres:5432/${POSTGRES_DB:-vtc}
+      VTC_APP_DB_PASSWORD: ${VTC_APP_DB_PASSWORD:?set VTC_APP_DB_PASSWORD in infra/compose/.env} # migration 0002 sets it on vtc_app
     depends_on:
       postgres:
         condition: service_healthy

@@ -22,7 +22,8 @@ from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from vtc_api import auth, rbac, users
+from vtc_api import audit_view, auth, rbac, users
+from vtc_api.audit import audit
 from vtc_api.settings import Settings
 
 Probe = Callable[[], Awaitable[None]]
@@ -55,6 +56,7 @@ log = structlog.get_logger("vtc_api")
 api_v1 = APIRouter(prefix="/api/v1")
 api_v1.include_router(auth.router)
 api_v1.include_router(users.router)
+api_v1.include_router(audit_view.router)
 
 
 def configure_logging() -> None:
@@ -165,6 +167,51 @@ class CsrfMiddleware:
         await self.app(scope, receive, send)
 
 
+class AuditMiddleware:
+    """Safety net (vtc_api.audit): a mutating /api/v1 request by a signed-in user whose handler
+    wrote no audit row gets a generic one (method, route template, status).
+
+    Signed-in actors only: anonymous requests change nothing (login audits itself) and would
+    let anyone flood the table. Runs after the response, so a failure here is logged, not
+    returned: routes that change data call `audit()` in their own transaction."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if (
+            scope["type"] != "http"
+            or scope["method"] in auth.SAFE_METHODS
+            or not scope["path"].startswith(rbac.API_PREFIX)
+        ):
+            await self.app(scope, receive, send)
+            return
+        status = 500
+
+        async def send_status(message: Message) -> None:
+            nonlocal status
+            if message["type"] == "http.response.start":
+                status = message["status"]
+            await send(message)
+
+        try:
+            await self.app(scope, receive, send_status)
+        finally:
+            state, route = scope.get("state", {}), scope.get("route")
+            if state.get("user_id") and not state.get("audited") and route is not None:
+                await self.write(Request(scope), route, status)
+
+    async def write(self, request: Request, route: object, status: int) -> None:
+        template = request.app.state.route_paths.get(id(route), "?")
+        try:
+            async with request.app.state.db() as db:
+                after = {"method": request.method, "status": status}
+                await audit(db, request, "http_request", template, after=after)
+                await db.commit()
+        except Exception:
+            log.exception("audit_write_failed", route=template, status=status)
+
+
 def create_app(settings: Settings, probes: Mapping[str, Probe] | None = None) -> FastAPI:
     """Build the API. `probes` overrides the PostgreSQL/Redis readiness checks (tests)."""
     configure_logging()
@@ -184,6 +231,8 @@ def create_app(settings: Settings, probes: Mapping[str, Probe] | None = None) ->
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         rbac.check_routes(app.routes)  # deny by default: refuse to start with an unmarked route
+        # Full templates for AuditMiddleware: scope["route"] of an included route lacks the prefix.
+        app.state.route_paths = {id(r.original_route): r.path for r in rbac.api_routes(app.routes)}
         yield
         await engine.dispose()
         await redis.aclose()
@@ -242,6 +291,7 @@ def create_app(settings: Settings, probes: Mapping[str, Probe] | None = None) ->
         return JSONResponse(body, headers={"Cache-Control": "public, max-age=60"})
 
     app.include_router(api_v1)
+    app.add_middleware(AuditMiddleware)  # inside CSRF: rejected forgeries never reach a route
     app.add_middleware(CsrfMiddleware, settings=settings)
     # Added last = outermost: hardening wraps host/CORS rejections too.
     app.add_middleware(

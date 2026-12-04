@@ -94,6 +94,9 @@ def test_every_api_route_declares_access() -> None:
         ("POST", USERS): "users:manage",
         ("PATCH", USERS + "/{user_id}"): "users:manage",
         ("PUT", USERS + "/{user_id}/roles"): "users:manage",
+        ("POST", USERS + "/{user_id}/erase"): "users:manage",
+        ("GET", "/api/v1/audit"): "audit:view",
+        ("GET", "/api/v1/audit/export.csv"): "audit:view",
     }
 
 

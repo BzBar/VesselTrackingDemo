@@ -1,5 +1,6 @@
 #!/bin/sh
-# Preflight for `make up-enterprise` (SPEC §5.10): refuse a dev profile or the dev/localhost TLS cert.
+# Preflight for `make up-enterprise` (SPEC §5.10): refuse a dev profile, the dev/localhost TLS cert or a
+# runtime DB role password (VTC_APP_DB_PASSWORD) that is missing or equal to the owner's.
 # Usage: enterprise-preflight.sh <env-file>. Shell env wins over the env file, as in docker compose.
 set -eu
 ENV_FILE=$1
@@ -14,6 +15,11 @@ case "$profile" in
   enterprise_test | production) ;;
   *) fail "APP_PROFILE must be enterprise_test or production" ;;
 esac
+
+app_pw=${VTC_APP_DB_PASSWORD:-$(from_file VTC_APP_DB_PASSWORD)}
+[ -n "$app_pw" ] || fail "VTC_APP_DB_PASSWORD is not set"
+[ "$app_pw" != "${POSTGRES_PASSWORD:-$(from_file POSTGRES_PASSWORD)}" ] ||
+  fail "VTC_APP_DB_PASSWORD must differ from POSTGRES_PASSWORD"
 
 cert_dir=${TLS_CERT_DIR:-$(from_file TLS_CERT_DIR)}
 [ -n "$cert_dir" ] || fail "TLS_CERT_DIR is not set"

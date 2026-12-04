@@ -16,7 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from vtc_api.db import database_url
-from vtc_api.db.models import Role, User, UserRole
+from vtc_api.db.models import AuditLog, Role, User, UserRole
 from vtc_api.passwords import check_password, hasher
 
 
@@ -40,6 +40,10 @@ async def create_admin(url: str, email: str, display_name: str, password: str) -
             db.add(user)
             await db.flush()  # unique lower(email) index rejects duplicates here
             db.add(UserRole(user_id=user.id, role_id=role_id))
+            after = {"roles": ["system_admin"], "status": "active", "via": "vtc-admin"}
+            db.add(
+                AuditLog(action="user_created", entity="user", entity_id=str(user.id), after=after)
+            )
     except IntegrityError:
         raise SystemExit("A user with that email already exists") from None
     finally:

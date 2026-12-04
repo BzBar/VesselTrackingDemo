@@ -40,3 +40,15 @@ def test_dev_overlay_enables_simulator_and_mailpit() -> None:
     dev = load("compose.dev.yml")
     assert dev["fastapi"]["environment"]["FEATURE_SIMULATOR"] == "true"
     assert dev["mailpit"]["ports"] == ["127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"]
+
+
+def test_app_runs_as_runtime_role_and_only_fastapi_migrates_as_owner() -> None:
+    base = load("compose.yml")
+    for name in ("api", "fastapi", "worker"):
+        env = base[name]["environment"]
+        assert env["DATABASE_URL"].startswith("postgresql+asyncpg://vtc_app:")
+        assert ("MIGRATION_DATABASE_URL" in env) == (name == "fastapi")
+    command = " ".join(base["fastapi"]["command"])
+    migrate, serve = command.split("unset MIGRATION_DATABASE_URL VTC_APP_DB_PASSWORD &&")
+    assert 'DATABASE_URL="$$MIGRATION_DATABASE_URL" python -m vtc_api.db upgrade head' in migrate
+    assert "exec uvicorn" in serve
