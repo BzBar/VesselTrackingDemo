@@ -97,6 +97,9 @@ def test_every_api_route_declares_access() -> None:
         ("POST", USERS + "/{user_id}/erase"): "users:manage",
         ("GET", "/api/v1/audit"): "audit:view",
         ("GET", "/api/v1/audit/export.csv"): "audit:view",
+        ("GET", "/api/v1/weather/wind"): "map:view",
+        ("GET", "/api/v1/weather/marine"): "map:view",
+        ("GET", "/api/v1/weather/radar"): "map:view",
     }
 
 

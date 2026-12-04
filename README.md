@@ -56,6 +56,12 @@ Outbound (T-106): server-side HTTP goes through `vtc_api.net.safe_fetch` only. A
 `INTERNAL_ALLOWLIST` (`host:port`, empty by default); every DNS answer is checked and the request is pinned to it.
 With `HTTPS_PROXY`, internet hosts go via the proxy, which then does the IP pinning; internal hosts never do.
 
+Weather (T-107): `GET /api/v1/weather/{wind,marine,radar}` (map view permission) return the legacy payloads
+from Open-Meteo/RainViewer via `safe_fetch`, cached in Redis (live 10 min, fallback 1 min, one upstream call
+per feed at a time); any upstream failure returns the legacy `fallback-*` payload. Wind grid: `WEATHER_LAT_MIN`
+(5.5), `WEATHER_LAT_MAX` (15.5), `WEATHER_LON_MIN` (96.5), `WEATHER_LON_MAX` (105.5), `WEATHER_GRID_COLS` /
+`WEATHER_GRID_ROWS` (7, max 20). The dev stack defaults `EGRESS_ALLOWLIST` to the three weather hosts.
+
 Audit (T-105): every login, logout and user change writes one `audit_log` row in the same transaction (the
 change fails if the row cannot be written); any other mutating `/api/v1` request by a signed-in user gets a
 generic row (method, route template, status). Rows hold the actor's user id only, a redacted before/after diff

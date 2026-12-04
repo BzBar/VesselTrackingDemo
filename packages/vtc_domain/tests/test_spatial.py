@@ -43,6 +43,7 @@ def test_every_fixture_file_is_consumed() -> None:
         "moves.json",
         "normalizers.json",
         "point_in_geometry.json",
+        "weather.json",  # legacy /api/weather/* contract, apps/api/tests/test_weather.py
         "wind.json",
     }
     assert {p.name for p in FIXTURES.glob("*.json")} == consumed

@@ -63,6 +63,7 @@ db-seed: ## Dev reference data into DATABASE_URL (idempotent; refuses APP_PROFIL
 
 fixtures: ## Regenerate packages/fixtures/*.json from the TS originals
 	$(PNPM) exec tsx scripts/gen-fixtures.ts
+	$(PNPM) exec tsx scripts/gen-weather-fixtures.ts
 
 fmt: ## Auto-fix lint and format Python and web files
 	uv run ruff check --fix .

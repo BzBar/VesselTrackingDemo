@@ -1,6 +1,7 @@
 """FastAPI app factory (SPEC §5.3): health probes, JSON logs, HTTP hardening, uniform errors."""
 
 import asyncio
+import functools
 import re
 import time
 import uuid
@@ -22,8 +23,9 @@ from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from vtc_api import audit_view, auth, rbac, users
+from vtc_api import audit_view, auth, rbac, users, weather
 from vtc_api.audit import audit
+from vtc_api.net.safe_fetch import EgressSettings, safe_fetch
 from vtc_api.settings import Settings
 
 Probe = Callable[[], Awaitable[None]]
@@ -57,6 +59,7 @@ api_v1 = APIRouter(prefix="/api/v1")
 api_v1.include_router(auth.router)
 api_v1.include_router(users.router)
 api_v1.include_router(audit_view.router)
+api_v1.include_router(weather.router)
 
 
 def configure_logging() -> None:
@@ -248,6 +251,7 @@ def create_app(settings: Settings, probes: Mapping[str, Probe] | None = None) ->
     app.state.settings = settings
     app.state.redis = redis
     app.state.db = async_sessionmaker(engine, expire_on_commit=False)
+    app.state.fetch = functools.partial(safe_fetch, settings=EgressSettings())  # tests swap it
 
     @app.exception_handler(HTTPException)
     async def http_error(_: Request, exc: HTTPException) -> JSONResponse:

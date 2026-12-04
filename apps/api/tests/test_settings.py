@@ -29,12 +29,43 @@ def test_valid_settings_parse_comma_lists() -> None:
         ("allowed_origins", "vtc.test"),
         ("allowed_hosts", "*"),
         ("app_profile", "staging"),
+        ("weather_grid_cols", "1"),
+        ("weather_grid_rows", "21"),
+        ("weather_lat_min", "-91"),
     ],
 )
 def test_rejects_invalid_value(field: str, value: str) -> None:
     with pytest.raises(ValidationError) as exc:
         make_settings(**{field: value})
     assert exc.value.errors()[0]["loc"] == (field,)
+
+
+@pytest.mark.parametrize("bounds", [{"weather_lat_min": 16}, {"weather_lon_max": 96.5}])
+def test_rejects_empty_weather_grid(bounds: dict[str, float]) -> None:
+    with pytest.raises(ValidationError, match="must be below"):
+        make_settings(**bounds)
+
+
+def test_bad_egress_config_exits_without_echoing_it() -> None:
+    env = os.environ | {
+        "SESSION_SECRET": "9f2c1a7e44b0d3a8c6e5f1b2d7a90e3c",
+        "SECRETS_KEY": Fernet.generate_key().decode(),
+        "DATABASE_URL": "postgresql+asyncpg://vtc:pw@db/vtc",
+        "REDIS_URL": "redis://redis:6379/0",
+        "ALLOWED_ORIGINS": "https://vtc.test",
+        "ALLOWED_HOSTS": "vtc.test",
+        "HTTPS_PROXY": "socks5://user:hunter2@proxy:1080",
+    }
+    result = subprocess.run(
+        [sys.executable, "-c", "import vtc_api.main"],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 1
+    assert "HTTPS_PROXY: Value error" in result.stderr
+    assert "hunter2" not in result.stderr
 
 
 def test_secrets_hidden_from_repr() -> None:

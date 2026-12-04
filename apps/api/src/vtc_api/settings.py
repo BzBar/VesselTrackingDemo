@@ -10,6 +10,8 @@ from cryptography.fernet import Fernet
 from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode
 
+from vtc_api.net.safe_fetch import EgressSettings
+
 CommaList = Annotated[list[str], NoDecode]
 Profile = Literal["development", "enterprise_test", "production"]
 
@@ -62,6 +64,13 @@ class Settings(BaseSettings):
     login_ip_max_failures: int = Field(default=30, ge=1)  # per client IP per window
     lockout_max_failures: int = Field(default=5, ge=1)  # per account per window
     lockout_minutes: int = Field(default=15, ge=1)
+    # Wind grid (T-107). Defaults = legacy Thailand grid; at most 20x20 points per upstream call.
+    weather_lat_min: float = Field(default=5.5, ge=-90, le=90)
+    weather_lat_max: float = Field(default=15.5, ge=-90, le=90)
+    weather_lon_min: float = Field(default=96.5, ge=-180, le=180)
+    weather_lon_max: float = Field(default=105.5, ge=-180, le=180)
+    weather_grid_cols: int = Field(default=7, ge=2, le=20)
+    weather_grid_rows: int = Field(default=7, ge=2, le=20)
 
     @property
     def docs(self) -> bool:
@@ -125,6 +134,14 @@ class Settings(BaseSettings):
         return v
 
     @model_validator(mode="after")
+    def weather_bounds(self) -> Self:
+        if self.weather_lat_min >= self.weather_lat_max:
+            raise ValueError("WEATHER_LAT_MIN must be below WEATHER_LAT_MAX")
+        if self.weather_lon_min >= self.weather_lon_max:
+            raise ValueError("WEATHER_LON_MIN must be below WEATHER_LON_MAX")
+        return self
+
+    @model_validator(mode="after")
     def profile_guards(self) -> Self:
         """Refuse unsafe config outside development (SPEC §5.10). Names fields, never values."""
         profile, problems = self.app_profile, []
@@ -166,6 +183,7 @@ class Settings(BaseSettings):
 
 def load_settings() -> Settings:
     try:
+        EgressSettings()  # validated here too, so a bad allowlist is reported like the rest
         return Settings()  # type: ignore[call-arg]  # values come from the environment
     except ValidationError as exc:
         lines = [
