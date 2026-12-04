@@ -2,7 +2,7 @@
 
 Snapshot of progress, decisions and open items. Plan: [SPEC.md](SPEC.md). Tickets and execution order: [docs/tickets/README.md](docs/tickets/README.md).
 
-_Last updated: 2026-12-05, after T-110 (`9497ddf`) on branch `develop`, pushed to `origin` (github.com/BzBar/VesselTrackingDemo). Phase C1 complete._
+_Last updated: 2026-12-05, after T-303 (`366325c`) on branch `develop`, pushed to `origin` (github.com/BzBar/VesselTrackingDemo). Phase C1 complete; C2 3/4._
 
 ## 1. Status at a glance
 
@@ -10,13 +10,14 @@ _Last updated: 2026-12-05, after T-110 (`9497ddf`) on branch `develop`, pushed t
 |---|---|---|---|
 | Core | C0 Foundation | T-001 – T-007 | ✅ Done |
 | Core | C1 Backend core | T-101 – T-110 | ✅ Done (10/10) |
-| Core | C2 Map/UI | T-301 – T-304 | ⏭ Next |
+| Core | C2 Map/UI | T-301 – T-303 | ✅ Done (3/4) |
+| Core | C2 Map/UI | T-304 basemap config | ⏭ Next |
 | Core | C3 Live data | T-201 – T-208, T-305 – T-308 | Not started |
 | Enterprise | E1 – E3 | T-401 – T-408 | Not started (blocked on open questions Q1–Q7) |
 
 Quality gate at the last commit: `make lint typecheck test` is green.
 - pytest: 639 passed (including testcontainers PostGIS and Redis integration tests)
-- Vitest: 172 passed
+- Vitest: 238 passed
 - Coverage: `vtc_api` 91%, `vtc_domain` 99%
 - mypy --strict, ruff, ESLint, Prettier and tsc are clean
 
@@ -41,6 +42,9 @@ Quality gate at the last commit: `make lint typecheck test` is green.
 | T-108 ArcGIS/feed proxy | `d924a62` | `CA_BUNDLE`; ArcGIS probe/feature (strict raw-path check, server-side tokens, 2 MiB / 200k-position caps); `POST /sources/{id}/test` (https-only secrets, audited) | PASS after 1 fix |
 | T-109 Config CRUD | `713c73d` | Geofences (+ shapefile import with CPU/zip caps), bookmarks (personal/shared), GIS layers + bbox, basemaps (default per theme), sources CRUD (write-only secrets); all audited + `config.changed` | PASS after 1 fix |
 | T-110 Web auth client | `9497ddf` | Login page, typed OpenAPI client (CSRF, 401→login), permission-gated tabs, Users screen; web calls moved to `/api/v1`; **legacy server removed** | PASS after 1 fix |
+| T-301 Web state split | `b4cf3df` | Zustand stores + `features/*`; App.tsx 39 lines; track ticks don't re-render panels; sign-out resets all client state (session epoch) | PASS after 1 fix |
+| T-302 Map viewport split | `cac3b76` | 1.9k-LOC map → `map/{layers,tools,controls}`; imperative Leaflet updates; cleanup tested | PASS |
+| T-303 Drawer + server data | `366325c` | Drawer tabs as features; geofences, GIS layers, bookmarks, sources persisted via API (optimistic + rollback); FeatureServer snapshots visible to all map users | PASS after 1 fix |
 
 ## 3. Decisions made (by the user)
 
@@ -128,5 +132,5 @@ Suggestion: schedule one "hardening sweep" ticket before Core done (T-308) to cl
 ## 8. Next steps
 
 1. **Manual browser walkthrough (user):** test accounts per role are in `infra/compose/.env.test-users` (gitignored).
-2. **C2 map/UI:** T-301 → T-304.
+2. **T-304:** basemaps driven by `/basemaps` (finishes C2).
 3. **C3 live data:** T-201 → T-208, T-306, T-305, T-307, T-308. Core done = a demo on the development profile.
