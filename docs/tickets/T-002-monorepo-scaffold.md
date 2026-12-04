@@ -5,7 +5,7 @@
 | Track | core |
 | Phase | C0 Foundation |
 | Size | M (≤ 1 day) |
-| Status | todo |
+| Status | done |
 | Depends on | [T-001](T-001-repo-hygiene.md) |
 | Blocks | [T-003](T-003-domain-python-fixtures.md), [T-005](T-005-ci-pipeline.md), [T-006](T-006-docker-compose.md) |
 | Agent | `coding-agent` |
@@ -35,9 +35,9 @@ See [SPEC.md](../../SPEC.md).
 - Docker (T-006)
 
 ## Acceptance criteria
-- [ ] `make setup lint typecheck test` passes on a clean clone
-- [ ] `uv run python -c 'import vtc_domain'` works
-- [ ] Existing app still starts
+- [x] `make setup lint typecheck test` passes on a clean clone
+- [x] `uv run python -c 'import vtc_domain'` works
+- [x] Existing app still starts
 
 ## Tests
 - The `make` targets themselves
