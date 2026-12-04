@@ -1,7 +1,8 @@
 """Demo AIS feed (T-110), ported from legacy/server.ts `/api/feeds/demo-ais`.
 
 Dev only: 404 unless FEATURE_SIMULATOR is on (profiles refuse it in production). Answers in the
-source-test shape so the web maps both the same way. T-202 (simulator adapter) replaces it.
+source-test shape so the web maps both the same way. The worker `simulator` adapter (T-202)
+replaces it; the web still calls it until T-306, which removes this endpoint.
 """
 
 from datetime import UTC, datetime

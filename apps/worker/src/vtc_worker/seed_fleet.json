@@ -1,0 +1,552 @@
+[
+  {
+    "id": "v-01",
+    "domain": "vessel",
+    "identifier": "567041200",
+    "callsign": "HSA412",
+    "name": "MV Siam Supply I",
+    "assetType": "PSV",
+    "fleetGroup": "PTTEP Offshore Supply",
+    "lat": 8.21,
+    "lon": 101.44,
+    "speedKts": 12.4,
+    "headingDeg": 18,
+    "altitudeFt": 0,
+    "navStatus": "Underway using engine",
+    "destination": "ERAWAN CPP",
+    "etaLabel": "14:20 ICT",
+    "operator": "Thai Offshore Marine",
+    "sourceAdapter": "AISstream / Sim",
+    "waypoints": [
+      [
+        7.28,
+        100.72
+      ],
+      [
+        8.21,
+        101.44
+      ],
+      [
+        9.02,
+        101.36
+      ],
+      [
+        8.05,
+        102.22
+      ],
+      [
+        7.28,
+        100.72
+      ]
+    ],
+    "waypointIndex": 2,
+    "baseSpeedKts": 12.4
+  },
+  {
+    "id": "v-02",
+    "domain": "vessel",
+    "identifier": "567088910",
+    "callsign": "HSB889",
+    "name": "AHTS Gulf Anchor",
+    "assetType": "AHTS",
+    "fleetGroup": "Chevron Gulf Logistics",
+    "lat": 9.85,
+    "lon": 101.21,
+    "speedKts": 11.2,
+    "headingDeg": 10,
+    "altitudeFt": 0,
+    "navStatus": "Rig move support",
+    "destination": "BENCHAMAS FPSO",
+    "etaLabel": "16:05 ICT",
+    "operator": "Gulf Towage Co.",
+    "sourceAdapter": "AISstream / Sim",
+    "waypoints": [
+      [
+        8.55,
+        101.55
+      ],
+      [
+        10.48,
+        101.26
+      ],
+      [
+        10.12,
+        101.02
+      ],
+      [
+        8.55,
+        101.55
+      ]
+    ],
+    "waypointIndex": 1,
+    "baseSpeedKts": 11.2
+  },
+  {
+    "id": "v-03",
+    "domain": "vessel",
+    "identifier": "567023411",
+    "callsign": "HSC234",
+    "name": "Crew Express Songkhla",
+    "assetType": "Crew Boat",
+    "fleetGroup": "PTTEP Offshore Supply",
+    "lat": 7.42,
+    "lon": 100.92,
+    "speedKts": 22.8,
+    "headingDeg": 68,
+    "altitudeFt": 0,
+    "navStatus": "High-speed crew transfer",
+    "destination": "BONGKOT NORTH",
+    "etaLabel": "11:45 ICT",
+    "operator": "Southern Crew Boats",
+    "sourceAdapter": "AISstream / Sim",
+    "waypoints": [
+      [
+        7.23,
+        100.61
+      ],
+      [
+        8.02,
+        102.27
+      ],
+      [
+        7.79,
+        102.58
+      ],
+      [
+        7.23,
+        100.61
+      ]
+    ],
+    "waypointIndex": 1,
+    "baseSpeedKts": 22.8
+  },
+  {
+    "id": "v-04",
+    "domain": "vessel",
+    "identifier": "563912004",
+    "callsign": "9V8912",
+    "name": "MT Andaman Horizon",
+    "assetType": "Tanker",
+    "fleetGroup": "Third-Party Transit",
+    "lat": 9.01,
+    "lon": 101.29,
+    "speedKts": 14.8,
+    "headingDeg": 35,
+    "altitudeFt": 0,
+    "navStatus": "Underway (approaching Erawan)",
+    "destination": "MAP TA PHUT",
+    "etaLabel": "22:10 ICT",
+    "operator": "Pacific Tanker Lines",
+    "sourceAdapter": "MarineTraffic / Sim",
+    "waypoints": [
+      [
+        8.45,
+        100.95
+      ],
+      [
+        9.14,
+        101.37
+      ],
+      [
+        10.85,
+        101.42
+      ],
+      [
+        12.58,
+        101.14
+      ],
+      [
+        8.45,
+        100.95
+      ]
+    ],
+    "waypointIndex": 1,
+    "baseSpeedKts": 14.8
+  },
+  {
+    "id": "v-05",
+    "domain": "vessel",
+    "identifier": "567000771",
+    "callsign": "HSN771",
+    "name": "HTMS Pattani Patrol",
+    "assetType": "Patrol",
+    "fleetGroup": "Royal Thai Navy",
+    "lat": 10.12,
+    "lon": 100.28,
+    "speedKts": 16.5,
+    "headingDeg": 145,
+    "altitudeFt": 0,
+    "navStatus": "EEZ Maritime Patrol",
+    "destination": "SAMUI SECTOR",
+    "etaLabel": "13:30 ICT",
+    "operator": "Royal Thai Navy Fleet 2",
+    "sourceAdapter": "AISstream / Sim",
+    "waypoints": [
+      [
+        10.65,
+        99.95
+      ],
+      [
+        9.55,
+        100.62
+      ],
+      [
+        8.72,
+        100.55
+      ],
+      [
+        10.65,
+        99.95
+      ]
+    ],
+    "waypointIndex": 1,
+    "baseSpeedKts": 16.5
+  },
+  {
+    "id": "v-06",
+    "domain": "vessel",
+    "identifier": "567112450",
+    "callsign": "HSD450",
+    "name": "MT Chao Phraya Star",
+    "assetType": "Tanker",
+    "fleetGroup": "Third-Party Transit",
+    "lat": 12.92,
+    "lon": 100.81,
+    "speedKts": 15.6,
+    "headingDeg": 22,
+    "altitudeFt": 0,
+    "navStatus": "Channel transit",
+    "destination": "LAEM CHABANG T3",
+    "etaLabel": "09:55 ICT",
+    "operator": "Siam Maritime Tankers",
+    "sourceAdapter": "MarineTraffic / Sim",
+    "waypoints": [
+      [
+        12.55,
+        100.65
+      ],
+      [
+        13.06,
+        100.86
+      ],
+      [
+        12.84,
+        100.75
+      ],
+      [
+        12.55,
+        100.65
+      ]
+    ],
+    "waypointIndex": 1,
+    "baseSpeedKts": 15.6
+  },
+  {
+    "id": "v-07",
+    "domain": "vessel",
+    "identifier": "567067122",
+    "callsign": "HSE122",
+    "name": "MV Bongkot Pioneer",
+    "assetType": "PSV",
+    "fleetGroup": "PTTEP Offshore Supply",
+    "lat": 7.31,
+    "lon": 100.71,
+    "speedKts": 5.4,
+    "headingDeg": 95,
+    "altitudeFt": 0,
+    "navStatus": "Loitering in staging box",
+    "destination": "SONGKHLA STAGING",
+    "etaLabel": "HOLDING",
+    "operator": "Thai Offshore Marine",
+    "sourceAdapter": "AISstream / Sim",
+    "waypoints": [
+      [
+        7.31,
+        100.69
+      ],
+      [
+        7.32,
+        100.74
+      ],
+      [
+        7.29,
+        100.73
+      ],
+      [
+        7.31,
+        100.69
+      ]
+    ],
+    "waypointIndex": 1,
+    "baseSpeedKts": 5.4
+  },
+  {
+    "id": "v-08",
+    "domain": "vessel",
+    "identifier": "567091833",
+    "callsign": "HSF833",
+    "name": "AHTS Satun Spirit",
+    "assetType": "AHTS",
+    "fleetGroup": "Chevron Gulf Logistics",
+    "lat": 8.51,
+    "lon": 101.72,
+    "speedKts": 10.6,
+    "headingDeg": 295,
+    "altitudeFt": 0,
+    "navStatus": "Towing & anchor handling",
+    "destination": "PAILIN FIELD",
+    "etaLabel": "12:40 ICT",
+    "operator": "Gulf Towage Co.",
+    "sourceAdapter": "AISstream / Sim",
+    "waypoints": [
+      [
+        8.34,
+        102.02
+      ],
+      [
+        8.44,
+        101.64
+      ],
+      [
+        9.04,
+        101.42
+      ],
+      [
+        8.34,
+        102.02
+      ]
+    ],
+    "waypointIndex": 1,
+    "baseSpeedKts": 10.6
+  },
+  {
+    "id": "v-09",
+    "domain": "vessel",
+    "identifier": "567054309",
+    "callsign": "HSG309",
+    "name": "Crew Runner Rayong",
+    "assetType": "Crew Boat",
+    "fleetGroup": "Chevron Gulf Logistics",
+    "lat": 12.22,
+    "lon": 101.18,
+    "speedKts": 21.4,
+    "headingDeg": 175,
+    "altitudeFt": 0,
+    "navStatus": "Underway",
+    "destination": "BENCHAMAS FPSO",
+    "etaLabel": "15:10 ICT",
+    "operator": "Eastern Marine Crew",
+    "sourceAdapter": "AISstream / Sim",
+    "waypoints": [
+      [
+        12.64,
+        101.14
+      ],
+      [
+        10.55,
+        101.26
+      ],
+      [
+        12.64,
+        101.14
+      ]
+    ],
+    "waypointIndex": 1,
+    "baseSpeedKts": 21.4
+  },
+  {
+    "id": "h-01",
+    "domain": "helicopter",
+    "identifier": "8804A1",
+    "callsign": "TAS921",
+    "name": "HS-S92A Gulf Shuttle",
+    "assetType": "S-92A",
+    "fleetGroup": "Songkhla Heli Wing",
+    "lat": 7.68,
+    "lon": 101.55,
+    "speedKts": 138,
+    "headingDeg": 58,
+    "altitudeFt": 2500,
+    "navStatus": "En route crew change",
+    "destination": "BONGKOT NORTH",
+    "etaLabel": "10:32 ICT",
+    "operator": "Thai Aviation Services",
+    "sourceAdapter": "OpenSky / ADS-B Sim",
+    "waypoints": [
+      [
+        7.186,
+        100.608
+      ],
+      [
+        8.05,
+        102.31
+      ],
+      [
+        7.79,
+        102.63
+      ],
+      [
+        7.186,
+        100.608
+      ]
+    ],
+    "waypointIndex": 1,
+    "baseSpeedKts": 138
+  },
+  {
+    "id": "h-02",
+    "domain": "helicopter",
+    "identifier": "8807C4",
+    "callsign": "SFS764",
+    "name": "HS-S76D Erawan Express",
+    "assetType": "S-76D",
+    "fleetGroup": "Songkhla Heli Wing",
+    "lat": 8.85,
+    "lon": 100.78,
+    "speedKts": 132,
+    "headingDeg": 72,
+    "altitudeFt": 2000,
+    "navStatus": "Offshore crew flight",
+    "destination": "ERAWAN CPP",
+    "etaLabel": "10:48 ICT",
+    "operator": "SFS Aviation Thailand",
+    "sourceAdapter": "OpenSky / ADS-B Sim",
+    "waypoints": [
+      [
+        8.539,
+        99.944
+      ],
+      [
+        9.12,
+        101.36
+      ],
+      [
+        8.43,
+        101.66
+      ],
+      [
+        8.539,
+        99.944
+      ]
+    ],
+    "waypointIndex": 1,
+    "baseSpeedKts": 132
+  },
+  {
+    "id": "h-03",
+    "domain": "helicopter",
+    "identifier": "8809E2",
+    "callsign": "EHO139",
+    "name": "HS-AW139 Benchamas Med",
+    "assetType": "AW139",
+    "fleetGroup": "U-Tapao Aviation Ops",
+    "lat": 11.42,
+    "lon": 101.14,
+    "speedKts": 142,
+    "headingDeg": 172,
+    "altitudeFt": 3000,
+    "navStatus": "Offshore shuttle",
+    "destination": "BENCHAMAS FPSO",
+    "etaLabel": "11:12 ICT",
+    "operator": "Eastern Heli Ops",
+    "sourceAdapter": "ADS-B Exchange / Sim",
+    "waypoints": [
+      [
+        12.679,
+        101.005
+      ],
+      [
+        10.52,
+        101.26
+      ],
+      [
+        9.12,
+        101.36
+      ],
+      [
+        12.679,
+        101.005
+      ]
+    ],
+    "waypointIndex": 1,
+    "baseSpeedKts": 142
+  },
+  {
+    "id": "h-04",
+    "domain": "helicopter",
+    "identifier": "8802F9",
+    "callsign": "TAS924",
+    "name": "HS-S92A Arthit Lift",
+    "assetType": "S-92A",
+    "fleetGroup": "Songkhla Heli Wing",
+    "lat": 7.91,
+    "lon": 102.45,
+    "speedKts": 135,
+    "headingDeg": 252,
+    "altitudeFt": 1500,
+    "navStatus": "Inbound Songkhla",
+    "destination": "SONGKHLA BASE",
+    "etaLabel": "11:05 ICT",
+    "operator": "Thai Aviation Services",
+    "sourceAdapter": "OpenSky / ADS-B Sim",
+    "waypoints": [
+      [
+        7.79,
+        102.63
+      ],
+      [
+        8.05,
+        102.31
+      ],
+      [
+        7.186,
+        100.608
+      ],
+      [
+        7.79,
+        102.63
+      ]
+    ],
+    "waypointIndex": 1,
+    "baseSpeedKts": 135
+  },
+  {
+    "id": "h-05",
+    "domain": "helicopter",
+    "identifier": "8805B7",
+    "callsign": "RTN302",
+    "name": "RTN-S76B Coastal SAR",
+    "assetType": "S-76D",
+    "fleetGroup": "Royal Thai Navy",
+    "lat": 12.15,
+    "lon": 100.48,
+    "speedKts": 126,
+    "headingDeg": 195,
+    "altitudeFt": 1200,
+    "navStatus": "Maritime SAR Patrol",
+    "destination": "HUA HIN SECTOR",
+    "etaLabel": "PATROL",
+    "operator": "Royal Thai Navy Air Wing",
+    "sourceAdapter": "ADS-B Exchange / Sim",
+    "waypoints": [
+      [
+        12.679,
+        101.005
+      ],
+      [
+        11.75,
+        100.18
+      ],
+      [
+        10.85,
+        100.38
+      ],
+      [
+        12.679,
+        101.005
+      ]
+    ],
+    "waypointIndex": 1,
+    "baseSpeedKts": 126
+  }
+]

@@ -22,6 +22,7 @@ See [SPEC.md](../../SPEC.md).
 
 ## Scope
 **In**
+- **Must do (from T-202 audit):** bound the worker queue by total tracks (not batches) so a stalled fusion stage can't hold GBs (2,000-track batch ≈ 2.7 MB)
 - Fusion keyed by `domain:identifier`; priority own > commercial > free > sim; drop out-of-order
 - `HSET track:{id}`, `GEOADD tracks:geo`, `trail:{id}` list trimmed to `TRAIL_MINUTES`
 - Upsert `assets` registry; write `last_*` snapshot every N s; warm-start Redis from it

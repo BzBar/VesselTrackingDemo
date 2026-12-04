@@ -1,5 +1,7 @@
 """Dev seed (`make db-seed`): facilities, the 4 demo geofences, sector bookmarks (shared) and
-dev basemaps. No users, no fleet. Idempotent: fixed ids, conflicts are skipped.
+dev basemaps, and a disabled `Simulator (seed fleet)` source (T-202: enable it in the sources
+tab; the worker runs it only with FEATURE_SIMULATOR on). No users, no fleet.
+Idempotent: fixed ids, conflicts are skipped.
 
 Data comes from packages/fixtures/dev_seed.json (`make fixtures`, from thailandFleetSeed.ts).
 """
@@ -18,7 +20,7 @@ from sqlalchemy.orm import aliased
 from vtc_domain.models import CircleGeometry, GeofenceZone, LatLon
 
 from vtc_api.db import database_url
-from vtc_api.db.models import Base, Basemap, Bookmark, Facility, Geofence
+from vtc_api.db.models import Base, Basemap, Bookmark, DataSource, Facility, Geofence
 
 # shortcut: repo-relative path, works from a source checkout only (dev seed is never run in images).
 FIXTURE = Path(__file__).resolve().parents[5] / "packages/fixtures/dev_seed.json"
@@ -106,6 +108,17 @@ def rows(data: dict[str, Any]) -> dict[type[Base], list[dict[str, Any]]]:
                 "zoom": s["zoom"],
             }
             for s in data["sectors"]
+        ],
+        # Disabled by default: a developer opts in (sources tab), so `make db-seed` starts no feed.
+        DataSource: [
+            {
+                "id": seed_id("simulator-seed-fleet"),
+                "alias": "Simulator (seed fleet)",
+                "adapter_kind": "simulator",
+                "domain": "vessel",  # required column; the seed fleet also has helicopters
+                "config": {"mode": "seed"},
+                "enabled": False,
+            }
         ],
     }
 

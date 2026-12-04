@@ -42,3 +42,23 @@ def test_missing_database_url_exits(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("DATABASE_URL")
     with pytest.raises(SystemExit, match="DATABASE_URL: Field required"):
         load_settings()
+
+
+@pytest.mark.parametrize(
+    ("profile", "allowed"),
+    [("development", True), ("enterprise_test", True), ("production", False)],
+)
+def test_simulator_refused_in_production_like_the_api(
+    monkeypatch: pytest.MonkeyPatch, profile: str, allowed: bool
+) -> None:
+    monkeypatch.setenv("APP_PROFILE", profile)
+    monkeypatch.setenv("FEATURE_SIMULATOR", "true")
+    if allowed:
+        assert load_settings()[0].feature_simulator
+    else:
+        with pytest.raises(SystemExit, match="FEATURE_SIMULATOR must be false"):
+            load_settings()
+
+
+def test_simulator_off_by_default() -> None:
+    assert not load_settings()[0].feature_simulator

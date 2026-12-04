@@ -2,11 +2,20 @@
 # merges compose.dev.yml, `make up-enterprise` merges compose.enterprise.yml (TLS certs come from there).
 # Only the proxy publishes a port; everything else stays on the internal compose network.
 
-x-app-env: &app-env # SPEC §6.5, shared by fastapi and worker
+# Worker gets only what it uses: no session, OIDC, ArcGIS or secrets key (T-205 adds SECRETS_KEY).
+x-worker-env: &worker-env # SPEC §6.5
   APP_PROFILE: ${APP_PROFILE:-development}
   # Runtime role (migration 0002): DML only, INSERT/SELECT on audit_log, no DDL. `make up` generates the password.
   DATABASE_URL: postgresql+asyncpg://vtc_app:${VTC_APP_DB_PASSWORD:?set VTC_APP_DB_PASSWORD in infra/compose/.env}@postgres:5432/${POSTGRES_DB:-vtc}
   REDIS_URL: redis://redis:6379/0
+  EGRESS_ALLOWLIST: ${EGRESS_ALLOWLIST:-}
+  INTERNAL_ALLOWLIST: ${INTERNAL_ALLOWLIST:-}
+  HTTPS_PROXY: ${HTTPS_PROXY:-}
+  CA_BUNDLE: ${CA_BUNDLE:-} # PEM path inside the container (internal CA for outbound TLS)
+  FEATURE_SIMULATOR: ${FEATURE_SIMULATOR:-false}
+
+x-app-env: &app-env # SPEC §6.5, fastapi: the worker env plus the API-only settings
+  <<: *worker-env
   SESSION_SECRET: ${SESSION_SECRET:-}
   SECRETS_KEY: ${SECRETS_KEY:-}
   ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://localhost:8443}
@@ -15,12 +24,7 @@ x-app-env: &app-env # SPEC §6.5, shared by fastapi and worker
   OIDC_ISSUER: ${OIDC_ISSUER:-}
   OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
   OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
-  EGRESS_ALLOWLIST: ${EGRESS_ALLOWLIST:-}
-  INTERNAL_ALLOWLIST: ${INTERNAL_ALLOWLIST:-}
-  HTTPS_PROXY: ${HTTPS_PROXY:-}
-  CA_BUNDLE: ${CA_BUNDLE:-} # PEM path inside the container (internal CA for outbound TLS)
   ARCGIS_TOKENS: ${ARCGIS_TOKENS:-} # JSON {"host": "token"}, sent only to that ArcGIS host
-  FEATURE_SIMULATOR: ${FEATURE_SIMULATOR:-false}
   TRAIL_MINUTES: ${TRAIL_MINUTES:-30}
   OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
 
@@ -113,8 +117,10 @@ services:
         PACKAGE: vtc-worker
     restart: unless-stopped
     command: ['python', '-m', 'vtc_worker']
+    # Worst case on stop: 5 s adapter stop + 5 s queue drain, above compose's 10 s default.
+    stop_grace_period: 15s
     environment:
-      <<: *app-env
+      <<: *worker-env
     depends_on:
       fastapi:
         condition: service_healthy # migrations applied (fastapi runs them before serving)

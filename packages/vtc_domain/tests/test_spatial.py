@@ -43,6 +43,7 @@ def test_every_fixture_file_is_consumed() -> None:
         "moves.json",
         "normalizers.json",
         "point_in_geometry.json",
+        "simulation.json",  # web seed-fleet ticks, apps/worker/tests/test_simulator.py
         "weather.json",  # legacy /api/weather/* contract, apps/api/tests/test_weather.py
         "wind.json",
     }

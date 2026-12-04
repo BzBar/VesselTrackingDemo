@@ -17,6 +17,7 @@ from vtc_api.net.safe_fetch import EgressSettings
 
 from vtc_worker.adapters import REGISTRY, Source, TrackAdapter, TrackQueue
 from vtc_worker.settings import WorkerSettings
+from vtc_worker.simulator import SimulatorAdapter
 from vtc_worker.supervisor import Supervisor
 
 log = structlog.get_logger("vtc_worker")
@@ -31,8 +32,13 @@ class Worker:
         self,
         settings: WorkerSettings,
         egress: EgressSettings | None = None,
-        registry: dict[str, type[TrackAdapter]] = REGISTRY,
+        registry: dict[str, type[TrackAdapter]] | None = None,
     ) -> None:
+        if registry is None:  # FR-10: the simulator kind exists only with FEATURE_SIMULATOR on
+            simulator = (
+                {SimulatorAdapter.kind: SimulatorAdapter} if settings.feature_simulator else {}
+            )
+            registry = REGISTRY | simulator
         self.settings = settings
         self.heartbeat = settings.worker_heartbeat_file
         self.engine = create_async_engine(settings.database_url.get_secret_value())

@@ -63,12 +63,17 @@ async def sql(owner_url: str) -> AsyncIterator[Callable[..., Any]]:
 def make_worker(owner_url: str, redis_url: str, tmp_path: Path) -> Callable[..., Worker]:
     app_url = make_url(owner_url).set(username="vtc_app", password=APP_PASSWORD)
 
-    def make(registry: dict[str, type[TrackAdapter]], reconcile_s: float = 300) -> Worker:
+    def make(
+        registry: dict[str, type[TrackAdapter]] | None,
+        reconcile_s: float = 300,
+        feature_simulator: bool = False,
+    ) -> Worker:
         settings = WorkerSettings(
             database_url=SecretStr(app_url.render_as_string(hide_password=False)),
             redis_url=SecretStr(redis_url),
             worker_reconcile_interval_s=reconcile_s,
             worker_heartbeat_file=tmp_path / "hb",
+            feature_simulator=feature_simulator,
         )
         return Worker(settings, registry=registry)
 
@@ -184,6 +189,31 @@ async def test_shutdown_stops_adapters_and_drains_the_queue(
     assert worker.supervisor.running == set()
     assert worker.queue.qsize() == 0
     assert worker.consumed == 50
+
+
+@pytest.mark.parametrize("feature_simulator", [True, False])
+async def test_enabled_simulator_source_feeds_the_queue_only_with_the_feature_on(
+    sql: Callable[..., Any], make_worker: Callable[..., Worker], feature_simulator: bool
+) -> None:
+    sid = await add_source(sql)
+    config = {"mode": "synthetic", "tracks": 50, "seed": 1, "tick_hz": 10}
+    await sql(
+        "UPDATE data_sources SET enabled = true, config = CAST(:c AS jsonb) WHERE id = :id",
+        c=json.dumps(config), id=sid,
+    )  # fmt: skip
+    worker = make_worker(None, feature_simulator=feature_simulator)
+    stop = asyncio.Event()
+    running = asyncio.create_task(worker.run(stop))
+    try:
+        if feature_simulator:
+            await until(lambda: worker.consumed >= 150)  # 3+ ticks of 50 tracks, one batch each
+        else:
+            await until(lambda: worker.heartbeat.exists())
+            await asyncio.sleep(0.3)
+            assert worker.supervisor.running == set() and worker.consumed == 0
+    finally:
+        stop.set()
+        await asyncio.wait_for(running, 15)
 
 
 async def test_alert_purge_runs_once_per_day_across_two_workers(

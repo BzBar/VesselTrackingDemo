@@ -215,9 +215,10 @@ def test_seed_is_idempotent_and_facilities_answer_bbox_query(migrated: str) -> N
         migrated,
         "SELECT (SELECT count(*) FROM facilities), (SELECT count(*) FROM geofences),"
         " (SELECT count(*) FROM bookmarks WHERE owner_id IS NULL),"
-        " (SELECT count(*) FROM basemaps), (SELECT count(*) FROM users)",
+        " (SELECT count(*) FROM basemaps), (SELECT count(*) FROM users),"
+        " (SELECT count(*) FROM data_sources WHERE adapter_kind = 'simulator' AND NOT enabled)",
     )[0]
-    assert tuple(counts) == (10, 4, 4, 4, 0)
+    assert tuple(counts) == (10, 4, 4, 4, 0, 1)
     # Upper Gulf box (lon 100.5-101.2, lat 12.5-13.3): U-Tapao and Laem Chabang only.
     bbox = "ST_MakeEnvelope(100.5, 12.5, 101.2, 13.3, 4326)::geography"
     rows = query(

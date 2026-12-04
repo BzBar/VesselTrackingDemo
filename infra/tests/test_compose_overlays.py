@@ -52,3 +52,13 @@ def test_app_runs_as_runtime_role_and_only_fastapi_migrates_as_owner() -> None:
     migrate, serve = command.split("unset MIGRATION_DATABASE_URL VTC_APP_DB_PASSWORD &&")
     assert 'DATABASE_URL="$$MIGRATION_DATABASE_URL" python -m vtc_api.db upgrade head' in migrate
     assert "exec uvicorn" in serve
+
+
+def test_worker_gets_minimal_env_and_time_to_drain() -> None:
+    base = load("compose.yml")
+    env = base["worker"]["environment"]
+    for name in ("SESSION_SECRET", "SECRETS_KEY", "OIDC_CLIENT_SECRET", "ARCGIS_TOKENS"):
+        assert name not in env
+        assert name in base["fastapi"]["environment"]
+    assert {"DATABASE_URL", "REDIS_URL", "EGRESS_ALLOWLIST", "FEATURE_SIMULATOR"} <= set(env)
+    assert base["worker"]["stop_grace_period"] == "15s"

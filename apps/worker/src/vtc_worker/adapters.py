@@ -1,4 +1,5 @@
-"""Adapter contract (SPEC §6.3). T-202..T-205 add concrete adapters to REGISTRY."""
+"""Adapter contract (SPEC §6.3). T-203..T-205 add concrete adapters to REGISTRY; the dev-only
+simulator (T-202) is added by vtc_worker.app only when FEATURE_SIMULATOR is on."""
 
 import asyncio
 import uuid

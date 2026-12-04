@@ -22,7 +22,9 @@ import type {
   TrackAsset,
   WindGridPayload,
 } from '../apps/web/src/types/tracking.ts';
+import { advanceTracks, resetTracks, trackStore } from '../apps/web/src/stores/tracks.ts';
 import {
+  INITIAL_FLEET,
   INITIAL_GEOFENCES,
   SECTOR_PRESETS,
   THAILAND_FACILITIES,
@@ -521,3 +523,34 @@ writeFileSync(
   ) + '\n',
 );
 console.log('dev_seed.json: written');
+
+// Worker simulator (T-202): the seed fleet it ships, and the web simulation it must reproduce.
+writeFileSync(
+  new URL('../apps/worker/src/vtc_worker/seed_fleet.json', import.meta.url),
+  JSON.stringify(
+    INITIAL_FLEET.map(({ trail: _t, ...a }) => a),
+    null,
+    2,
+  ) + '\n',
+);
+console.log('apps/worker/src/vtc_worker/seed_fleet.json: written');
+const SIM_SNAPSHOTS = [1, 2, 3, 10, 100, 250, 500, 1000, 2000, 3000];
+const SIM_TICKS = 3000;
+resetTracks();
+const simTicks: Array<{ tick: number; tracks: Array<Record<string, number | string>> }> = [];
+for (let tick = 1; tick <= SIM_TICKS; tick++) {
+  advanceTracks();
+  if (SIM_SNAPSHOTS.includes(tick)) {
+    simTicks.push({
+      tick,
+      tracks: trackStore.getState().assets.map(({ id, lat, lon, headingDeg, waypointIndex }) => ({
+        id,
+        lat,
+        lon,
+        headingDeg,
+        waypointIndex,
+      })),
+    });
+  }
+}
+write('simulation.json', { simSpeed: trackStore.getState().simSpeed, ticks: simTicks });
