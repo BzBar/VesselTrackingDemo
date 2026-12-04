@@ -1,5 +1,8 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import L from 'leaflet';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { ApiError } from '../../api/client.ts';
+import { layerFeaturesQuery } from '../../features/gis/actions.ts';
 import { useLayers } from '../../stores/layers.ts';
 import type { GisOverlayLayer } from '../../types/tracking.ts';
 import { useMap } from '../context.ts';
@@ -64,8 +67,11 @@ function featurePopup(layerName: string, props: Record<string, unknown> | null):
   return wrapper;
 }
 
-function createGeoJsonLayer(layer: GisOverlayLayer): L.GeoJSON {
-  return L.geoJSON(layer.geojson as unknown as GeoJSON.GeoJsonObject, {
+function createGeoJsonLayer(
+  layer: GisOverlayLayer,
+  geojson: NonNullable<GisOverlayLayer['geojson']>,
+): L.GeoJSON {
+  return L.geoJSON(geojson as unknown as GeoJSON.GeoJsonObject, {
     style: () => ({
       color: layer.color,
       weight: 2,
@@ -88,27 +94,88 @@ function createGeoJsonLayer(layer: GisOverlayLayer): L.GeoJSON {
   });
 }
 
-// Shapefile imports and ArcGIS services, in the order of the GIS layer list.
+// View bbox snapped outward to whole degrees: small pans and follow mode reuse cached features.
+function viewBbox(map: L.Map): string {
+  const b = map.getBounds();
+  const w = Math.max(-180, Math.floor(b.getWest()));
+  const s = Math.max(-90, Math.floor(b.getSouth()));
+  const e = Math.min(180, Math.floor(b.getEast()) + 1);
+  const n = Math.min(90, Math.floor(b.getNorth()) + 1);
+  return [w, s, Math.max(e, w + 1), Math.max(n, s + 1)].join(',');
+}
+
+function useViewBbox(map: L.Map): string {
+  const [bbox, setBbox] = useState(() => viewBbox(map));
+  useEffect(() => {
+    const update = () => setBbox(viewBbox(map));
+    map.on('moveend', update);
+    return () => {
+      map.off('moveend', update);
+    };
+  }, [map]);
+  return bbox;
+}
+
+// Stored features of the current view (the API caps a view at 1000) or, for an old FeatureServer
+// layer without stored features, the ArcGIS proxy. Says so when it cannot draw everything.
+function GeoJsonOverlay({ layer }: { layer: GisOverlayLayer }) {
+  const map = useMap();
+  const bbox = useViewBbox(map);
+  const { data, error } = useQuery({
+    ...layerFeaturesQuery(layer, bbox),
+    placeholderData: keepPreviousData,
+  });
+  useEffect(() => {
+    if (!data) return;
+    const overlay = createGeoJsonLayer(layer, data.geojson).addTo(map);
+    return () => {
+      overlay.remove();
+    };
+  }, [map, layer, data]);
+  const problem =
+    error instanceof ApiError && error.status === 403
+      ? 'needs GIS rights to load'
+      : error
+        ? 'failed to load'
+        : data?.truncated
+          ? 'too many features here, zoom in to see all'
+          : null;
+  return (
+    problem && (
+      <div
+        role="status"
+        className="rounded px-2 py-1 text-[11px] shadow-sm bg-white/95 dark:bg-[#0F172A]/95 text-amber-800 dark:text-amber-300"
+      >{`"${layer.name}": ${problem}`}</div>
+    )
+  );
+}
+
+// ArcGIS MapServer tiles here; vector layers as GeoJsonOverlay children.
 export function GisOverlaysLayer() {
   const map = useMap();
   const gisLayers = useLayers((s) => s.gisLayers);
   useEffect(() => {
     const group = L.layerGroup().addTo(map);
     for (const layer of gisLayers) {
-      if (!layer.visible) continue;
-      if (layer.kind === 'arcgis_mapserver' && layer.serviceUrl) {
+      if (layer.visible && layer.kind === 'arcgis_mapserver' && layer.serviceUrl) {
         createArcGisMapServerLayer(
           layer.serviceUrl,
           Boolean(layer.arcgisMeta?.isTiled),
           layer.opacity,
         ).addTo(group);
-      } else if (layer.geojson) {
-        createGeoJsonLayer(layer).addTo(group);
       }
     }
     return () => {
       group.remove();
     };
   }, [map, gisLayers]);
-  return null;
+  return (
+    <div className="absolute bottom-12 left-3 z-[450] space-y-1">
+      {gisLayers
+        .filter((l) => l.visible && l.kind !== 'arcgis_mapserver')
+        .map((l) => (
+          <GeoJsonOverlay key={l.id} layer={l} />
+        ))}
+    </div>
+  );
 }

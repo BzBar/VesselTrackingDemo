@@ -136,6 +136,7 @@ export interface GisOverlayLayer {
   color: string;
   crsLabel: string;
   featureCount: number;
+  stored?: boolean; // features live in the API (map:view reads them); else ArcGIS proxy (gis:manage)
   geojson?: GeoJsonFeatureCollection;
   serviceUrl?: string;
   arcgisMeta?: {
@@ -209,6 +210,8 @@ export interface ManagedApiSource {
   metoceanStations?: MetOceanStation[];
   radarTileUrl?: string;
   lastSyncedAt: string;
+  local?: boolean; // MetOcean / demo feeds: this browser only, the API stores track sources only
+  hasSecret?: boolean; // write-only token stored server-side; its value never comes back
 }
 
 export interface FreeLiveApiPreset {
@@ -226,6 +229,7 @@ export interface ExtentBookmark {
   label: string;
   center: [number, number];
   zoom: number;
+  shared?: boolean; // organisation-wide (bookmarks:shared), else personal
 }
 
 export interface MapViewportSnapshot {

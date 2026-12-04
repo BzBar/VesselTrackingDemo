@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { queryClient } from './api/client.ts';
 import { INITIAL_GEOFENCES } from './data/thailandFleetSeed.ts';
 import { recordAlerts, useAlerts } from './features/alerts/store.ts';
-import { deleteGeofence, useGeofences } from './features/geofences/store.ts';
+import { useGeofences } from './features/geofences/store.ts';
 import { addManagedSource, useSources } from './features/sources/store.ts';
 import { selectAsset, useSelection } from './stores/selection.ts';
 import { setActiveTab, useUi } from './stores/ui.ts';
@@ -161,7 +161,7 @@ describe('Root', () => {
     act(() => {
       setActiveTab('gis');
       selectAsset('x');
-      deleteGeofence(INITIAL_GEOFENCES[0].id);
+      useGeofences.setState({ geofences: INITIAL_GEOFENCES });
       addManagedSource({ id: 's1', enabled: true, tracks: [] } as unknown as ManagedApiSource);
       recordAlerts(
         [{ id: 'a1', timestamp: new Date().toISOString() } as SpatialAlertEvent],
@@ -173,7 +173,7 @@ describe('Root', () => {
     expect(screen.queryByTestId('map')).toBeNull();
     expect(useUi.getState().activeTab).toBe('operations');
     expect(useSelection.getState().selectedAssetId).toBeNull();
-    expect(useGeofences.getState().geofences).toEqual(INITIAL_GEOFENCES);
+    expect(useGeofences.getState().geofences).toEqual([]);
     expect(useSources.getState().managedApis).toEqual([]);
     expect(useAlerts.getState().alerts).toEqual([]);
   });

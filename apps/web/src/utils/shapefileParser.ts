@@ -1,4 +1,4 @@
-import shp from 'shpjs';
+import shp, { combine, parseDbf, parseShp } from 'shpjs';
 import type { GeoJsonFeatureCollection, GeofenceZone } from '../types/tracking.ts';
 
 export interface ParsedShapefileResult {
@@ -118,11 +118,11 @@ export async function parseShapefileUpload(
   } else if (shpFile) {
     baseName = shpFile.name.replace(/\.shp$/i, '');
     const shpBuf = await shpFile.arrayBuffer();
-    const geometries = shp.parseShp(shpBuf, prjText);
+    const geometries = parseShp(shpBuf, prjText);
     if (dbfFile) {
       const dbfBuf = await dbfFile.arrayBuffer();
-      const props = shp.parseDbf(dbfBuf);
-      rawCollection = shp.combine([geometries, props]) as GeoJsonFeatureCollection;
+      const props = parseDbf(dbfBuf);
+      rawCollection = combine([geometries, props]) as GeoJsonFeatureCollection;
     } else {
       rawCollection = {
         type: 'FeatureCollection',

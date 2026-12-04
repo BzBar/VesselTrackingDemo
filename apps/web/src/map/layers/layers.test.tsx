@@ -4,7 +4,8 @@ import { act, cleanup } from '@testing-library/react';
 import L from 'leaflet';
 import { Profiler, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { THAILAND_FACILITIES } from '../../data/thailandFleetSeed.ts';
+import { INITIAL_GEOFENCES, THAILAND_FACILITIES } from '../../data/thailandFleetSeed.ts';
+import { useGeofences } from '../../features/geofences/store.ts';
 import { resetClientState } from '../../features/layout/session.ts';
 import { addGisLayer, toggleWeatherLayer } from '../../stores/layers.ts';
 import { toggleSeamarks } from '../../stores/map.ts';
@@ -18,7 +19,7 @@ import { DEFAULT_MEASURE_OPTIONS, MeasureTool } from '../tools/measure.tsx';
 import { BasemapLayer } from './basemap.ts';
 import { FacilitiesLayer } from './facilities.ts';
 import { GeofencesLayer } from './geofences.ts';
-import { GisOverlaysLayer } from './gisOverlays.ts';
+import { GisOverlaysLayer } from './gisOverlays.tsx';
 import { SeamarksLayer } from './seamarks.ts';
 import { TracksLayer } from './tracks.ts';
 import { TrailsLayer } from './trails.ts';
@@ -60,7 +61,11 @@ describe('map layers add their Leaflet objects and remove them on unmount', () =
     ['basemap', () => <BasemapLayer />, () => {}],
     ['seamarks', () => <SeamarksLayer />, () => {}],
     ['facilities', () => <FacilitiesLayer />, () => {}],
-    ['geofences', () => <GeofencesLayer canEdit />, () => {}],
+    [
+      'geofences',
+      () => <GeofencesLayer canEdit />,
+      () => useGeofences.setState({ geofences: INITIAL_GEOFENCES }),
+    ],
     ['tracks', () => <TracksLayer />, () => {}],
     ['trails', () => <TrailsLayer />, () => advanceTracks()],
     [

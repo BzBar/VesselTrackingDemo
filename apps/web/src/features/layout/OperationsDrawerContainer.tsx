@@ -1,93 +1,24 @@
-import { useShallow } from 'zustand/react/shallow';
-import { OperationsDrawer } from '../../components/OperationsDrawer.tsx';
-import {
-  removeGisLayer,
-  setGisLayerOpacity,
-  toggleGisLayer,
-  useLayers,
-} from '../../stores/layers.ts';
-import * as map from '../../stores/map.ts';
-import { selectAsset, useSelection } from '../../stores/selection.ts';
-import { editGeofence, setToolMode } from '../../stores/ui.ts';
+import { can, type Me } from '../../api/auth.ts';
 import type { WorkspaceTab } from '../../types/tracking.ts';
-import { acknowledgeAlert, acknowledgeAllAlerts, useAlerts } from '../alerts/store.ts';
-import { deleteGeofence, toggleGeofence, useGeofences } from '../geofences/store.ts';
-import {
-  addArcGisLayer,
-  loadSampleShapefile,
-  promoteLayerToGeofence,
-  uploadShapefile,
-} from '../gis/actions.ts';
-import { addFreePresetToMap, addManagedApi, testApiSource } from '../sources/api.ts';
-import { removeManagedApi, toggleManagedApi, useSources } from '../sources/store.ts';
-import { useRoster } from '../tracks/assets.ts';
+import { GeofencesTab } from '../geofences/GeofencesTab.tsx';
+import { GisTab } from '../gis/GisTab.tsx';
+import { OperationsTab } from '../operations/OperationsTab.tsx';
+import { SourcesTab } from '../sources/SourcesTab.tsx';
 
-// Wires the drawer to the stores. Reads the roster, never live positions: a tick does not re-render it.
-export function OperationsDrawerContainer({
-  tab,
-  canHandleAlerts,
-}: {
-  tab: WorkspaceTab;
-  canHandleAlerts: boolean;
-}) {
-  const assets = useRoster();
-  const alerts = useAlerts((s) => s.alerts);
-  const geofences = useGeofences((s) => s.geofences);
-  const gisLayers = useLayers((s) => s.gisLayers);
-  const managedApis = useSources((s) => s.managedApis);
-  const selectedAssetId = useSelection((s) => s.selectedAssetId);
-  const { basemapId, showSeamarks, thailandLocked, extentBookmarks, liveMapView } = map.useMapStore(
-    useShallow((s) => ({
-      basemapId: s.basemapId,
-      showSeamarks: s.showSeamarks,
-      thailandLocked: s.thailandLocked,
-      extentBookmarks: s.extentBookmarks,
-      liveMapView: s.liveMapView,
-    })),
-  );
-
+// The drawer frame. Each tab subscribes to its own state, so this frame never re-renders on a
+// tick; permissions (SPEC §5.7) gate buttons, the API stays the authority.
+export function OperationsDrawerContainer({ tab, me }: { tab: WorkspaceTab; me: Me }) {
   return (
-    <OperationsDrawer
-      activeTab={tab}
-      assets={assets}
-      alerts={alerts}
-      geofences={geofences}
-      gisLayers={gisLayers}
-      selectedAssetId={selectedAssetId}
-      basemapId={basemapId}
-      showSeamarks={showSeamarks}
-      thailandLocked={thailandLocked}
-      managedApis={managedApis}
-      onSelectAsset={selectAsset}
-      onFocusLocation={map.focusLocation}
-      onAcknowledgeAlert={acknowledgeAlert}
-      onAcknowledgeAllAlerts={acknowledgeAllAlerts}
-      onStartDrawTool={setToolMode}
-      onToggleGeofence={toggleGeofence}
-      onEditGeofence={editGeofence}
-      onDeleteGeofence={deleteGeofence}
-      onBasemapChange={map.setBasemap}
-      onToggleSeamarks={map.toggleSeamarks}
-      onToggleThailandLock={map.toggleThailandLock}
-      onUploadShapefile={uploadShapefile}
-      onLoadSampleShapefile={loadSampleShapefile}
-      onPromoteLayerToGeofence={promoteLayerToGeofence}
-      onToggleGisLayer={toggleGisLayer}
-      onOpacityGisLayer={setGisLayerOpacity}
-      onRemoveGisLayer={removeGisLayer}
-      onAddArcGisLayer={addArcGisLayer}
-      onTestApiSource={testApiSource}
-      onAddManagedApi={addManagedApi}
-      onAddFreePresetToMap={addFreePresetToMap}
-      onToggleManagedApi={toggleManagedApi}
-      onRemoveManagedApi={removeManagedApi}
-      extentBookmarks={extentBookmarks}
-      liveMapView={liveMapView}
-      onCaptureExtentBookmark={map.captureExtentBookmark}
-      onRenameExtentBookmark={map.renameExtentBookmark}
-      onDeleteExtentBookmark={map.deleteExtentBookmark}
-      onResetExtentBookmarks={map.resetExtentBookmarks}
-      canHandleAlerts={canHandleAlerts}
-    />
+    <aside className="w-full md:w-[360px] shrink-0 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] flex flex-col h-full overflow-hidden">
+      {tab === 'operations' && <OperationsTab canHandleAlerts={can(me, 'alerts:handle')} />}
+      {tab === 'geofences' && <GeofencesTab canManage={can(me, 'geofences:manage')} />}
+      {tab === 'gis' && (
+        <GisTab
+          canShareBookmarks={can(me, 'bookmarks:shared')}
+          canPromote={can(me, 'geofences:manage')}
+        />
+      )}
+      {tab === 'adapters' && <SourcesTab />}
+    </aside>
   );
 }

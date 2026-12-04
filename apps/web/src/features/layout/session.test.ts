@@ -7,7 +7,9 @@ import { useSources } from '../sources/store.ts';
 import { resetClientState } from './session.ts';
 
 // Every API reply waits until release(): lets a test sign out while a request is in flight.
+const paths: string[] = [];
 function slowApi(bodies: Record<string, unknown>) {
+  paths.length = 0;
   let release = () => {};
   const gate = new Promise<void>((resolve) => (release = resolve));
   vi.stubGlobal(
@@ -15,6 +17,7 @@ function slowApi(bodies: Record<string, unknown>) {
     vi.fn(async (input: RequestInfo | URL) => {
       const url = input instanceof Request ? input.url : String(input);
       const path = new URL(url, location.origin).pathname;
+      paths.push(path);
       if (path !== '/api/v1/auth/csrf') await gate;
       return new Response(JSON.stringify(bodies[path] ?? { csrf_token: 't' }), {
         headers: { 'Content-Type': 'application/json' },
@@ -44,13 +47,14 @@ describe('sign-out during an in-flight action', () => {
     expect(useSources.getState().managedApis).toEqual([]);
   });
 
-  it('drops an ArcGIS layer whose probe returns after the reset', async () => {
+  it('does not store an ArcGIS layer whose probe returns after the reset', async () => {
     const release = slowApi({ '/api/v1/gis/arcgis/probe': { serviceName: 'X' } });
     const pending = addArcGisLayer('https://example.test/arcgis/rest/services/X/MapServer');
     resetClientState();
     release();
     await pending;
     expect(useLayers.getState().gisLayers).toEqual([]);
+    expect(paths).not.toContain('/api/v1/gis/layers');
   });
 
   it('still adds when the session did not change', async () => {

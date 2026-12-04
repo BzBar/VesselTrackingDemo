@@ -17,6 +17,8 @@ interface GeofenceRuleModalProps {
   assets: TrackAsset[];
   onSave: (zone: GeofenceZone) => void;
   onCancel: () => void;
+  saving?: boolean;
+  error?: string | null; // server rejection (e.g. 422), shown above the buttons
 }
 
 const ALL_TYPES: AssetType[] = [
@@ -47,6 +49,8 @@ export function GeofenceRuleModal({
   assets,
   onSave,
   onCancel,
+  saving = false,
+  error = null,
 }: GeofenceRuleModalProps) {
   const [name, setName] = useState(initialZone?.name ?? 'Custom Thailand Zone');
   const [description, setDescription] = useState(
@@ -334,6 +338,14 @@ export function GeofenceRuleModal({
             </div>
           </div>
 
+          {error && (
+            <div
+              role="alert"
+              className="p-2 rounded-md text-[11px] border bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-300"
+            >
+              {error}
+            </div>
+          )}
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
             <button
               type="button"
@@ -344,9 +356,10 @@ export function GeofenceRuleModal({
             </button>
             <button
               type="submit"
+              disabled={saving}
               className="px-4 py-2 text-xs font-medium rounded-md bg-sky-600 dark:bg-cyan-500 text-white dark:text-slate-950 hover:bg-sky-700 dark:hover:bg-cyan-400"
             >
-              Save Rule
+              {saving ? 'Saving...' : 'Save Rule'}
             </button>
           </div>
         </form>

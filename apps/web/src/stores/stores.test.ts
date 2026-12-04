@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { SECTOR_PRESETS } from '../data/thailandFleetSeed.ts';
 import type { GeofenceGeometry, GeofenceZone, GisOverlayLayer } from '../types/tracking.ts';
 import {
   addGisLayer,
@@ -12,17 +11,7 @@ import {
   toggleWeatherLayer,
   useLayers,
 } from './layers.ts';
-import {
-  captureExtentBookmark,
-  deleteExtentBookmark,
-  EXTENT_BOOKMARKS_STORAGE_KEY,
-  loadExtentBookmarks,
-  renameExtentBookmark,
-  resetExtentBookmarks,
-  resetMap,
-  setLiveMapView,
-  useMapStore,
-} from './map.ts';
+import { resetMap } from './map.ts';
 import {
   clearSelection,
   resetSelection,
@@ -35,6 +24,7 @@ import {
   editGeofence,
   geometryDrawn,
   resetUi,
+  selectTool,
   setToolMode,
   useUi,
 } from './ui.ts';
@@ -99,32 +89,12 @@ describe('layers store', () => {
   });
 });
 
-describe('map store bookmarks', () => {
-  it('captures the current view, renames, deletes and persists to localStorage', () => {
-    resetExtentBookmarks();
-    setLiveMapView({ lat: 9.123456, lon: 101.98765, zoom: 7.26 });
-    captureExtentBookmark('  Rig  ');
-    const added = useMapStore.getState().extentBookmarks.at(-1)!;
-    expect(added).toMatchObject({ label: 'Rig', center: [9.1235, 101.9877], zoom: 7.3 });
-    captureExtentBookmark('   ');
-    renameExtentBookmark(added.id, ' ');
-    renameExtentBookmark(added.id, 'Rig 2');
-    expect(useMapStore.getState().extentBookmarks).toHaveLength(SECTOR_PRESETS.length + 1);
-    expect(loadExtentBookmarks().at(-1)?.label).toBe('Rig 2');
-    deleteExtentBookmark(added.id);
-    expect(loadExtentBookmarks()).toEqual(SECTOR_PRESETS);
-  });
-
-  it('drops malformed stored bookmarks and falls back to presets', () => {
-    const good = { id: 'x', label: 'X', center: [1, 2], zoom: 5 };
-    window.localStorage.setItem(
-      EXTENT_BOOKMARKS_STORAGE_KEY,
-      JSON.stringify([good, { id: 'bad' }]),
-    );
-    expect(loadExtentBookmarks()).toEqual([good]);
-    window.localStorage.setItem(EXTENT_BOOKMARKS_STORAGE_KEY, JSON.stringify([{ id: 'bad' }]));
-    expect(loadExtentBookmarks()).toEqual(SECTOR_PRESETS);
-    window.localStorage.setItem(EXTENT_BOOKMARKS_STORAGE_KEY, '{nope');
-    expect(loadExtentBookmarks()).toEqual(SECTOR_PRESETS);
+describe('selectTool', () => {
+  it('needs geofence rights to draw and remounts the tool on every pick', () => {
+    selectTool('draw_polygon', false);
+    expect(useUi.getState()).toMatchObject({ toolMode: 'pan', toolSession: 0 });
+    selectTool('draw_circle', true);
+    selectTool('measure', false);
+    expect(useUi.getState()).toMatchObject({ toolMode: 'measure', toolSession: 2 });
   });
 });

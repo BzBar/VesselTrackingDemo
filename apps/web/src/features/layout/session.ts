@@ -17,7 +17,7 @@ export function sessionGuard(): () => boolean {
 }
 
 // Client state lived in App before the stores: sign-out (App unmount) must not leak it to the
-// next user on this browser. Bookmarks reload from localStorage, as on a fresh mount.
+// next user on this browser. Server state (geofences, layers, bookmarks, sources) refetches.
 export function resetClientState() {
   epoch++;
   [

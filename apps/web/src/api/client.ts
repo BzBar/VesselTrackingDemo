@@ -69,3 +69,19 @@ export async function call<T>(
     `Request failed (${response.status})`;
   throw new ApiError(response.status, message, response.headers.get('Retry-After'));
 }
+
+// Any failure -> text for the UI. 409/422 (and upstream 502/504) carry the server's field-level
+// message; the generic codes get a sentence. Non-API errors (e.g. a bad .shp) keep their message.
+export function readableError(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.status === 403) return 'You do not have permission to do this.';
+    if (err.status === 404) return 'Not found: it may have been deleted in another session.';
+    if (err.status === 413) return 'File too large for upload (max 2 MB).';
+    if (err.status === 429)
+      return `Too many requests. Try again${err.retryAfter ? ` in ${err.retryAfter} s` : ' later'}.`;
+    if (err.status === 500) return 'Server error. Try again later.';
+    return err.message;
+  }
+  if (err instanceof TypeError) return 'Server unreachable. Check the connection and retry.';
+  return err instanceof Error ? err.message : 'Request failed.';
+}

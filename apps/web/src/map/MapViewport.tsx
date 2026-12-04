@@ -2,7 +2,7 @@ import L from 'leaflet';
 import { useEffect, useRef, useState } from 'react';
 import { THAILAND_BOUNDS } from '../data/thailandFleetSeed.ts';
 import { setLiveMapView, useMapStore } from '../stores/map.ts';
-import { setToolMode, useUi } from '../stores/ui.ts';
+import { selectTool as pickTool, useUi } from '../stores/ui.ts';
 import type { MapToolMode } from '../types/tracking.ts';
 import { MapContext } from './context.ts';
 import { LayerMenu } from './controls/LayerMenu.tsx';
@@ -12,7 +12,7 @@ import { WeatherMenu } from './controls/WeatherMenu.tsx';
 import { BasemapLayer } from './layers/basemap.ts';
 import { FacilitiesLayer } from './layers/facilities.ts';
 import { GeofencesLayer } from './layers/geofences.ts';
-import { GisOverlaysLayer } from './layers/gisOverlays.ts';
+import { GisOverlaysLayer } from './layers/gisOverlays.tsx';
 import { SeamarksLayer } from './layers/seamarks.ts';
 import { TracksLayer } from './layers/tracks.ts';
 import { TrailsLayer } from './layers/trails.ts';
@@ -30,9 +30,8 @@ export function MapViewport({ canEditGeofences }: { canEditGeofences: boolean })
   const toolMode = useUi((s) => s.toolMode);
   const thailandLocked = useMapStore((s) => s.thailandLocked);
   const flyToTarget = useMapStore((s) => s.flyToTarget);
+  const toolSession = useUi((s) => s.toolSession);
   const [measureOptions, setMeasureOptions] = useState(DEFAULT_MEASURE_OPTIONS);
-  // Bumped on every tool pick: remounts the active tool, which clears its points.
-  const [toolSession, setToolSession] = useState(0);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -79,11 +78,7 @@ export function MapViewport({ canEditGeofences }: { canEditGeofences: boolean })
     if (map) map.getContainer().style.cursor = toolMode === 'pan' ? '' : 'crosshair';
   }, [map, toolMode]);
 
-  const selectTool = (mode: MapToolMode) => {
-    if ((mode === 'draw_polygon' || mode === 'draw_circle') && !canEditGeofences) return;
-    setToolSession((n) => n + 1);
-    setToolMode(mode);
-  };
+  const selectTool = (mode: MapToolMode) => pickTool(mode, canEditGeofences);
   const toPan = () => selectTool('pan');
 
   return (

@@ -1,4 +1,6 @@
-import { api, call } from '../../api/client.ts';
+import { queryOptions, useMutation } from '@tanstack/react-query';
+import { api, call, queryClient, readableError } from '../../api/client.ts';
+import { optimistic } from '../../api/optimistic.ts';
 import type { components } from '../../api/schema';
 import type {
   ApiAdapterDomain,
@@ -9,11 +11,16 @@ import type {
   TrackAsset,
 } from '../../types/tracking.ts';
 import { sessionGuard } from '../layout/session.ts';
-import { addManagedSource, upsertManagedSource } from './store.ts';
+import { upsertManagedSource } from './store.ts';
 
 const DEMO_AIS_PATH = '/api/v1/feeds/demo-ais';
+const isDemo = (url: string) => url === DEMO_AIS_PATH || url.startsWith(`${DEMO_AIS_PATH}?`);
+export const SOURCES_KEY = ['sources'];
+const sampleKey = (id: string) => ['sourceSample', id]; // not under SOURCES_KEY: a list refetch must not re-test
 
 type NormalizedTrack = components['schemas']['NormalizedTrack'];
+type SourceOut = components['schemas']['SourceOut'];
+type SourceIn = components['schemas']['SourceIn'];
 interface FeedResult {
   adapterType: string;
   tracks: NormalizedTrack[];
@@ -70,8 +77,48 @@ const addedMessage = (
     ? `Added "${alias}" to Manage APIs (${stations} station(s)${radar ? ' + live radar tiles' : ''}).`
     : `Added "${alias}" to Manage APIs (${tracks} track(s) overlaid).`;
 
-// The API tests stored sources only (gap G5: the token never comes back to the browser), so an
-// ad-hoc test stores a disabled source, tests it and deletes it again.
+const kindOf = (kind?: string): SourceIn['adapter_kind'] =>
+  kind === 'opensky' || kind === 'adsb_v2' ? kind : 'custom_json';
+const path = (id: string) => ({ params: { path: { source_id: id } } });
+const domainOf = (d: string): AssetDomain => (d === 'vessel' ? 'vessel' : 'helicopter');
+
+export const sourcesQuery = queryOptions({
+  queryKey: SOURCES_KEY,
+  // shortcut: first 200 sources only (API page max).
+  queryFn: async () =>
+    (await call(api.GET('/api/v1/sources', { params: { query: { limit: 200 } } }))).items,
+});
+
+// Tracks of an enabled source: its test sample, once per session. shortcut: a 3-track snapshot
+// until the worker streams source tracks (T-208); each test is an audited upstream call.
+export const sampleQuery = (s: SourceOut) =>
+  queryOptions({
+    queryKey: sampleKey(s.id),
+    queryFn: async () =>
+      mapNormalizedTracksToAssets(
+        (await call(api.POST('/api/v1/sources/{source_id}/test', path(s.id)))).sample,
+        domainOf(s.domain),
+        s.alias,
+        s.id,
+      ),
+    staleTime: Infinity,
+  });
+
+export const toManaged = (s: SourceOut, tracks: TrackAsset[] = []): ManagedApiSource => ({
+  id: s.id,
+  alias: s.alias,
+  domain: domainOf(s.domain),
+  endpointUrl: s.endpoint_url ?? '',
+  adapterKind:
+    s.adapter_kind === 'opensky' || s.adapter_kind === 'adsb_v2' ? s.adapter_kind : 'custom',
+  enabled: s.enabled,
+  tracks: s.enabled ? tracks : [],
+  lastSyncedAt: s.last_ok_at ?? '',
+  hasSecret: s.has_secret,
+});
+
+// Ad-hoc test before saving: the API tests stored sources only (gap G5: the token never comes
+// back to the browser), so this stores a disabled source, tests it and deletes it again.
 export async function testApiSource(
   endpointUrl: string,
   authToken: string,
@@ -79,7 +126,7 @@ export async function testApiSource(
   adapterKind?: string,
 ): Promise<FeedResult> {
   const url = endpointUrl.trim();
-  if (url === DEMO_AIS_PATH || url.startsWith(`${DEMO_AIS_PATH}?`)) {
+  if (isDemo(url)) {
     const demo = await call(api.GET('/api/v1/feeds/demo-ais'));
     return { adapterType: demo.adapterType, tracks: demo.sample };
   }
@@ -90,8 +137,7 @@ export async function testApiSource(
     api.POST('/api/v1/sources', {
       body: {
         alias: `ui-test-${crypto.randomUUID()}`,
-        adapter_kind:
-          adapterKind === 'opensky' || adapterKind === 'adsb_v2' ? adapterKind : 'custom_json',
+        adapter_kind: kindOf(adapterKind),
         domain,
         endpoint_url: url,
         enabled: false,
@@ -100,15 +146,44 @@ export async function testApiSource(
       },
     }),
   );
-  const path = { params: { path: { source_id: source.id } } };
   try {
-    const result = await call(api.POST('/api/v1/sources/{source_id}/test', path));
+    const result = await call(api.POST('/api/v1/sources/{source_id}/test', path(source.id)));
     return { adapterType: result.adapterType, tracks: result.sample };
   } finally {
-    await api.DELETE('/api/v1/sources/{source_id}', path).catch(() => undefined);
+    await api.DELETE('/api/v1/sources/{source_id}', path(source.id)).catch(() => undefined);
   }
 }
 
+const SIGNED_OUT = 'Signed out: source not added.';
+const toggleSource = (id: string) => call(api.POST('/api/v1/sources/{source_id}/toggle', path(id)));
+
+// Demo AIS (relative URL) cannot be stored: it stays a source of this browser only.
+async function addLocalDemo(
+  alias: string,
+  domain: ApiAdapterDomain,
+  endpointUrl: string,
+  id: string,
+) {
+  const current = sessionGuard();
+  const result = await testApiSource(endpointUrl, '', domain);
+  if (!current()) return SIGNED_OUT;
+  const tracks = mapNormalizedTracksToAssets(result.tracks, domainOf(domain), alias, id);
+  upsertManagedSource({
+    id,
+    alias,
+    domain,
+    endpointUrl,
+    adapterKind: 'ais_demo',
+    enabled: true,
+    tracks,
+    lastSyncedAt: new Date().toISOString(),
+    local: true,
+  });
+  return addedMessage(alias, tracks.length, 0, false, false);
+}
+
+// Add = create the real (disabled) source, test it, enable it when the test passes. The token is
+// sent once and never shown again. A failed test leaves the source saved but disabled.
 export async function addManagedApi(input: {
   alias: string;
   domain: ApiAdapterDomain;
@@ -116,69 +191,74 @@ export async function addManagedApi(input: {
   authToken: string;
   adapterKind?: ManagedApiSource['adapterKind'];
 }): Promise<string> {
-  const cleanAlias = input.alias.trim();
-  if (!cleanAlias) {
+  const alias = input.alias.trim();
+  if (!alias) {
     throw new Error('Please enter an Alias before adding this API.');
   }
+  const url = input.endpointUrl.trim();
+  if (isDemo(url)) return addLocalDemo(alias, input.domain, url, `api-${Date.now()}`);
+  if (input.domain === 'metocean') {
+    throw new Error('Custom MetOcean endpoints are not supported yet. Use the MetOcean presets.');
+  }
   const current = sessionGuard();
-  const result = await testApiSource(
-    input.endpointUrl,
-    input.authToken,
-    input.domain,
-    input.adapterKind,
+  const source = await call(
+    api.POST('/api/v1/sources', {
+      body: {
+        alias,
+        adapter_kind: kindOf(input.adapterKind),
+        domain: input.domain,
+        endpoint_url: url,
+        enabled: false,
+        priority: 0,
+        ...(input.authToken.trim() ? { secret: input.authToken.trim() } : {}),
+      },
+    }),
   );
-  const sourceId = `api-${Date.now()}`;
-  const isMetocean =
-    input.domain === 'metocean' ||
-    result.adapterType === 'metocean_marine' ||
-    result.adapterType === 'weather_radar' ||
-    Boolean(result.radarTileUrl) ||
-    Boolean(result.metoceanStations?.length);
-
-  const mappedTracks = isMetocean
-    ? []
-    : mapNormalizedTracksToAssets(
-        result.tracks ?? [],
-        input.domain === 'vessel' ? 'vessel' : 'helicopter',
-        cleanAlias,
-        sourceId,
-      );
-  const mappedStations = mapStations(result, sourceId, cleanAlias);
-
-  const detectedKind: ManagedApiSource['adapterKind'] =
-    result.adapterType === 'opensky' ||
-    result.adapterType === 'adsb_v2' ||
-    result.adapterType === 'ais_demo' ||
-    result.adapterType === 'metocean_marine' ||
-    result.adapterType === 'weather_radar'
-      ? result.adapterType
-      : input.adapterKind || 'custom';
-
-  if (!current()) return 'Signed out: source not added.';
-  addManagedSource({
-    id: sourceId,
-    alias: cleanAlias,
-    domain: isMetocean ? 'metocean' : input.domain,
-    endpointUrl: input.endpointUrl.trim(),
-    adapterKind: detectedKind,
-    enabled: true,
-    tracks: mappedTracks,
-    metoceanStations: mappedStations,
-    radarTileUrl: result.radarTileUrl,
-    lastSyncedAt: new Date().toISOString(),
-  });
-  return addedMessage(
-    cleanAlias,
-    mappedTracks.length,
-    mappedStations.length,
-    Boolean(result.radarTileUrl),
-    isMetocean,
-  );
+  if (!current()) return SIGNED_OUT;
+  void queryClient.invalidateQueries({ queryKey: SOURCES_KEY });
+  let tracks: TrackAsset[];
+  try {
+    tracks = await queryClient.fetchQuery(sampleQuery(source));
+  } catch (err) {
+    throw new Error(`Saved "${alias}" as disabled: the test failed. ${readableError(err)}`, {
+      cause: err,
+    });
+  }
+  if (!current()) return SIGNED_OUT;
+  await toggleSource(source.id);
+  if (!current()) return SIGNED_OUT;
+  void queryClient.invalidateQueries({ queryKey: SOURCES_KEY });
+  return addedMessage(alias, tracks.length, 0, false, false);
 }
 
-export async function addFreePresetToMap(preset: FreeLiveApiPreset): Promise<string> {
+export async function addFreePresetToMap(
+  preset: FreeLiveApiPreset,
+  managedApis: ManagedApiSource[],
+): Promise<string> {
+  if (preset.adapterKind === 'ais_demo') {
+    return addLocalDemo(preset.defaultAlias, preset.domain, preset.endpointUrl, preset.id);
+  }
+  if (preset.domain !== 'metocean') {
+    const existing = managedApis.find((m) => !m.local && m.alias === preset.defaultAlias);
+    if (!existing) {
+      const { domain, endpointUrl, adapterKind } = preset;
+      return addManagedApi({
+        alias: preset.defaultAlias,
+        domain,
+        endpointUrl,
+        adapterKind,
+        authToken: '',
+      });
+    }
+    // Re-adding refreshes the sample and re-enables the stored source.
+    const current = sessionGuard();
+    await queryClient.refetchQueries({ queryKey: sampleKey(existing.id) });
+    if (!existing.enabled && current()) await toggleSource(existing.id);
+    if (current()) void queryClient.invalidateQueries({ queryKey: SOURCES_KEY });
+    return `Refreshed "${existing.alias}".`;
+  }
+  // MetOcean presets map to the built-in weather proxies; the API stores track sources only.
   const current = sessionGuard();
-  // MetOcean presets map to the built-in weather proxies (the source test has no MetOcean parser).
   const result: FeedResult =
     preset.adapterKind === 'metocean_marine'
       ? {
@@ -187,25 +267,14 @@ export async function addFreePresetToMap(preset: FreeLiveApiPreset): Promise<str
           metoceanStations: (await call(api.GET('/api/v1/weather/marine')))
             .stations as MetOceanStation[],
         }
-      : preset.adapterKind === 'weather_radar'
-        ? {
-            adapterType: preset.adapterKind,
-            tracks: [],
-            radarTileUrl: (await call(api.GET('/api/v1/weather/radar'))).tileUrl ?? undefined,
-          }
-        : await testApiSource(preset.endpointUrl, '', preset.domain, preset.adapterKind);
-  const isMetocean = preset.domain === 'metocean';
-  const mappedTracks = isMetocean
-    ? []
-    : mapNormalizedTracksToAssets(
-        result.tracks ?? [],
-        preset.domain === 'vessel' ? 'vessel' : 'helicopter',
-        preset.defaultAlias,
-        preset.id,
-      );
+      : {
+          adapterType: preset.adapterKind,
+          tracks: [],
+          radarTileUrl: (await call(api.GET('/api/v1/weather/radar'))).tileUrl ?? undefined,
+        };
   const mappedStations = mapStations(result, preset.id, preset.defaultAlias);
 
-  if (!current()) return 'Signed out: source not added.';
+  if (!current()) return SIGNED_OUT;
   upsertManagedSource({
     id: preset.id,
     alias: preset.defaultAlias,
@@ -213,16 +282,31 @@ export async function addFreePresetToMap(preset: FreeLiveApiPreset): Promise<str
     endpointUrl: preset.endpointUrl,
     adapterKind: preset.adapterKind,
     enabled: true,
-    tracks: mappedTracks,
+    tracks: [],
     metoceanStations: mappedStations,
     radarTileUrl: result.radarTileUrl,
     lastSyncedAt: new Date().toISOString(),
+    local: true,
   });
   return addedMessage(
     preset.defaultAlias,
-    mappedTracks.length,
+    0,
     mappedStations.length,
     Boolean(result.radarTileUrl),
-    isMetocean,
+    true,
   );
 }
+
+export const useToggleSource = () =>
+  useMutation({
+    mutationFn: toggleSource,
+    ...optimistic<SourceOut, string>(SOURCES_KEY, (ss, id) =>
+      ss.map((s) => (s.id === id ? { ...s, enabled: !s.enabled } : s)),
+    ),
+  });
+
+export const useDeleteSource = () =>
+  useMutation({
+    mutationFn: (id: string) => call(api.DELETE('/api/v1/sources/{source_id}', path(id))),
+    ...optimistic<SourceOut, string>(SOURCES_KEY, (ss, id) => ss.filter((s) => s.id !== id)),
+  });

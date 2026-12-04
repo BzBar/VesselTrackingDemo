@@ -13,19 +13,18 @@ declare module 'shpjs' {
   }
 
   function shp(buffer: ArrayBuffer): Promise<ShpGeoJson | ShpGeoJson[]>;
-  namespace shp {
-    function parseShp(
-      buffer: ArrayBuffer,
-      prj?: string,
-    ): Array<{
-      type: string;
-      coordinates: unknown;
-    }>;
-    function parseDbf(buffer: ArrayBuffer): Array<Record<string, unknown>>;
-    function combine(
-      data: [Array<{ type: string; coordinates: unknown }>, Array<Record<string, unknown>>],
-    ): ShpGeoJson;
-  }
+  // Named exports only: the ESM build does not hang them on the default export.
+  export function parseShp(
+    buffer: ArrayBuffer,
+    prj?: string,
+  ): Array<{
+    type: string;
+    coordinates: unknown;
+  }>;
+  export function parseDbf(buffer: ArrayBuffer): Array<Record<string, unknown>>;
+  export function combine(
+    data: [Array<{ type: string; coordinates: unknown }>, Array<Record<string, unknown>>],
+  ): ShpGeoJson;
 
   export default shp;
 }
