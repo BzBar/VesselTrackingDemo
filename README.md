@@ -29,6 +29,23 @@ pnpm start             # legacy API only, on $PORT (default 3001)
 Serve `apps/web/dist/` from any static host. Set `VITE_API_BASE_URL` at build time when the API is on another origin
 (default empty = same origin). `pnpm preview` serves the build locally and proxies `/api` like the dev server.
 
+## Run with Docker
+
+**Prerequisites:** Docker with Compose v2, `make`, `openssl`.
+
+```bash
+cp infra/compose/.env.example infra/compose/.env   # set POSTGRES_PASSWORD (and ADMIN_* for the legacy API)
+make certs             # self-signed dev cert in infra/compose/certs/ (not committed)
+make up                # build + start; then open https://localhost:8443
+make ps                # health of every service
+make logs              # follow logs; `make down` stops (volumes are kept)
+```
+
+The proxy (Nginx) terminates TLS and routes `/` to `web`, `/api` and `/ws` to `api`.
+Clients outside `ALLOWED_CIDRS` get 403; Host names outside `ALLOWED_HOSTS` are dropped.
+`api` runs the legacy Express server until T-101. The `worker` service is opt-in
+(`docker compose ... --profile worker up`) until T-201.
+
 ## Scripts
 
 | Script | What it does |

@@ -2,7 +2,7 @@
 export PATH := $(HOME)/.local/bin:$(PATH)
 PNPM := corepack pnpm
 
-.PHONY: help setup dev build lint typecheck test fmt fixtures
+.PHONY: help setup dev build lint typecheck test fmt fixtures certs up down logs ps
 
 help: ## List targets
 	@grep -E '^[a-z]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -40,3 +40,30 @@ fmt: ## Auto-fix lint and format Python and web files
 	uv run ruff format .
 	$(PNPM) exec eslint --fix .
 	$(PNPM) exec prettier --write .
+
+# --- Docker Compose stack (infra/compose, see README "Run with Docker") ---
+COMPOSE := docker compose -f infra/compose/compose.yml --env-file infra/compose/.env
+CERTS := infra/compose/certs
+OPENSSL ?= openssl
+
+certs: ## Generate a self-signed dev TLS cert for the proxy (not committed)
+	mkdir -p $(CERTS)
+	$(OPENSSL) req -x509 -newkey rsa:2048 -nodes -days 825 -subj "/CN=localhost" \
+		-addext "subjectAltName=DNS:localhost,IP:127.0.0.1" \
+		-keyout $(CERTS)/tls.key -out $(CERTS)/tls.crt
+	@# Dev key only: the proxy runs as uid 101 and must read the bind-mounted file.
+	chmod 644 $(CERTS)/tls.key
+
+up: ## Build and start the stack (needs infra/compose/.env and `make certs`)
+	@test -f infra/compose/.env || { echo "Missing infra/compose/.env: cp infra/compose/.env.example infra/compose/.env"; exit 1; }
+	@test -f $(CERTS)/tls.crt || { echo "Missing TLS cert: run make certs"; exit 1; }
+	$(COMPOSE) up -d --build
+
+down: ## Stop the stack (named volumes are kept)
+	$(COMPOSE) down
+
+logs: ## Follow stack logs
+	$(COMPOSE) logs -f
+
+ps: ## Show stack containers and health
+	$(COMPOSE) ps

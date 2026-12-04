@@ -25,3 +25,6 @@ __pycache__/
 # Test reports
 coverage.xml
 .coverage
+
+# Dev TLS cert (make certs)
+infra/compose/certs/

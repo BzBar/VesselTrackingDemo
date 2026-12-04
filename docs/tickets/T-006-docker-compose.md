@@ -5,7 +5,7 @@
 | Track | core |
 | Phase | C0 Foundation |
 | Size | M (≤ 1 day) |
-| Status | todo |
+| Status | written — Docker verification pending |
 | Depends on | [T-002](T-002-monorepo-scaffold.md) |
 | Blocks | [T-007](T-007-env-profiles-branching.md), [T-101](T-101-fastapi-skeleton.md), [T-404](T-404-ops-runbooks.md) |
 | Agent | `coding-agent` |
