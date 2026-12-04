@@ -1,0 +1,297 @@
+"""Login, Redis sessions, CSRF and login throttling (SPEC §5.7; replaces legacy G1/G2/G7).
+
+Session: opaque 256-bit id in the HttpOnly `vtc_session` cookie; Redis stores it under its
+SHA-256 with user id, role keys, created and last-seen. Idle and absolute timeouts are checked
+on every request; the Redis TTL only garbage-collects.
+
+CSRF: double-submit. `vtc_csrf` (readable by JS) must equal the `X-CSRF-Token` header on every
+state-changing request. After login the token is an HMAC of the session id with SESSION_SECRET,
+so a cookie planted by a sibling subdomain cannot match it. Login itself uses a pre-session
+token from GET /auth/csrf: a cross-site page can neither read the cookie nor send the custom
+header (CORS allowlist), which covers login CSRF without relying on the Origin header.
+"""
+
+import asyncio
+import hashlib
+import hmac
+import json
+import secrets
+import time
+import uuid
+from datetime import UTC, datetime
+from functools import cache
+from typing import Annotated, Any, Protocol
+
+import structlog
+from argon2.exceptions import InvalidHashError, VerificationError
+from fastapi import APIRouter, Depends, Request, Response
+from pydantic import BaseModel, Field
+from redis.asyncio import Redis
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.exceptions import HTTPException
+
+from vtc_api.db import get_db
+from vtc_api.db.models import Role, User, UserRole
+from vtc_api.passwords import MAX_LENGTH, hasher
+from vtc_api.settings import Settings
+
+SESSION_COOKIE = "vtc_session"
+CSRF_COOKIE = "vtc_csrf"
+CSRF_HEADER = "X-CSRF-Token"
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+INVALID_LOGIN = "Invalid email or password"  # same for unknown, wrong, disabled: no enumeration
+
+log = structlog.get_logger("vtc_api.auth")
+router = APIRouter(prefix="/auth", tags=["auth"])
+Db = Annotated[AsyncSession, Depends(get_db)]
+
+
+def now() -> float:
+    """Wall clock for session timeouts (tests move it)."""
+    return time.time()
+
+
+class AuthProvider(Protocol):
+    """Checks credentials and returns the active user, or None. OIDC (T-401) adds another."""
+
+    async def authenticate(self, db: AsyncSession, email: str, password: str) -> User | None: ...
+
+
+@cache
+def dummy_hash() -> str:
+    return hasher.hash(secrets.token_urlsafe(16))
+
+
+def verify(digest: str, password: str) -> bool:
+    try:
+        return hasher.verify(digest, password)
+    except (VerificationError, InvalidHashError):
+        return False
+
+
+class LocalAuthProvider:
+    async def authenticate(self, db: AsyncSession, email: str, password: str) -> User | None:
+        user = await db.scalar(
+            select(User).where(func.lower(User.email) == email, User.auth_provider == "local")
+        )
+        digest = user.password_hash if user and user.password_hash else None
+        # Unknown users verify against a dummy hash: both paths cost one argon2id run.
+        ok = await asyncio.to_thread(verify, digest or dummy_hash(), password)
+        if not ok or user is None or digest is None or user.status != "active":
+            return None
+        if hasher.check_needs_rehash(digest):
+            user.password_hash = await asyncio.to_thread(hasher.hash, password)
+        return user
+
+
+def state(request: Request) -> tuple[Settings, Redis]:
+    return request.app.state.settings, request.app.state.redis
+
+
+def session_key(session_id: str) -> str:
+    # Hashed: a Redis dump or MONITOR does not hand out live cookies.
+    return "vtc:session:" + hashlib.sha256(session_id.encode()).hexdigest()
+
+
+async def save_session(
+    redis: Redis, s: Settings, sid: str, data: dict[str, Any], *, refresh: bool = False
+) -> bool:
+    """Write the session; a refresh (XX) never recreates one deleted meanwhile (logout)."""
+    ends = data["created"] + s.session_absolute_hours * 3600
+    ttl = min(s.session_idle_minutes * 60, ends - data["last_seen"])
+    key, value, ex = session_key(sid), json.dumps(data), max(1, int(ttl))
+    return bool(await redis.set(key, value, ex=ex, xx=refresh, nx=not refresh))
+
+
+async def load_session(request: Request) -> tuple[str, dict[str, Any]] | None:
+    """Valid session for the request cookie, with last-seen refreshed; None otherwise."""
+    settings, redis = state(request)
+    sid = request.cookies.get(SESSION_COOKIE)
+    raw = await redis.get(session_key(sid)) if sid else None
+    if sid is None or raw is None:
+        return None
+    data: dict[str, Any] = json.loads(raw)
+    t = now()
+    if (
+        t - data["last_seen"] > settings.session_idle_minutes * 60
+        or t - data["created"] > settings.session_absolute_hours * 3600
+    ):
+        await redis.delete(session_key(sid))
+        return None
+    data["last_seen"] = t
+    if not await save_session(redis, settings, sid, data, refresh=True):
+        return None
+    return sid, data
+
+
+def csrf_for(settings: Settings, sid: str) -> str:
+    secret = settings.session_secret.get_secret_value().encode()
+    return hmac.new(secret, b"csrf:" + sid.encode(), hashlib.sha256).hexdigest()
+
+
+def check_csrf(request: Request, expected: str | None) -> None:
+    header = request.headers.get(CSRF_HEADER, "").encode()
+    cookie = request.cookies.get(CSRF_COOKIE, "").encode()
+    ok = bool(header) and hmac.compare_digest(header, cookie)
+    if expected is not None:
+        ok = ok and hmac.compare_digest(header, expected.encode())
+    if not ok:
+        raise HTTPException(403, "CSRF token missing or invalid")
+
+
+def set_cookie(request: Request, response: Response, name: str, value: str) -> None:
+    settings, _ = state(request)
+    response.set_cookie(
+        name,
+        value,
+        path="/",
+        httponly=name == SESSION_COOKIE,
+        secure=settings.secure_cookies or request.url.scheme == "https",
+        samesite="lax",
+    )
+
+
+class Me(BaseModel):
+    id: uuid.UUID
+    email: str
+    display_name: str
+    roles: list[str]
+
+
+class CurrentUser(Me):
+    session_id: str
+
+
+async def current_user(request: Request, db: Db) -> CurrentUser:
+    """Dependency for every authenticated route; enforces CSRF on state-changing methods."""
+    loaded = await load_session(request)
+    if loaded is None:
+        raise HTTPException(401, "Not authenticated")
+    sid, data = loaded
+    settings, redis = state(request)
+    if request.method not in SAFE_METHODS:
+        check_csrf(request, csrf_for(settings, sid))
+    user = await db.get(User, uuid.UUID(data["user_id"]))
+    if user is None or user.status != "active":
+        await redis.delete(session_key(sid))
+        raise HTTPException(401, "Not authenticated")
+    return CurrentUser(
+        id=user.id,
+        email=user.email,
+        display_name=user.display_name,
+        roles=data["roles"],
+        session_id=sid,
+    )
+
+
+class LoginBody(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+    password: str = Field(min_length=1, max_length=MAX_LENGTH)
+
+
+# Reserve an attempt atomically BEFORE argon2, so parallel guesses cannot all pass a check
+# made earlier. KEYS: ip counter, account counter, lock. ARGV: window s, ip max, account max,
+# lockout s. Returns seconds to wait (refused) or 0 (go ahead). The Nth attempt still runs
+# but sets the lock, so at most N guesses per account reach verification.
+RESERVE_ATTEMPT = """
+local lock = redis.call('TTL', KEYS[3])
+if lock > 0 then return lock end
+local ip = redis.call('INCR', KEYS[1])
+if ip == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
+if ip > tonumber(ARGV[2]) then return math.max(redis.call('TTL', KEYS[1]), 1) end
+local n = redis.call('INCR', KEYS[2])
+if n == 1 then redis.call('EXPIRE', KEYS[2], ARGV[1]) end
+if n >= tonumber(ARGV[3]) then
+  redis.call('SET', KEYS[3], '1', 'EX', ARGV[4])
+  redis.call('DEL', KEYS[2])
+end
+return 0
+"""
+# Success gives the IP its attempt back (only if the window still exists: no TTL-less key).
+REFUND_IP = "if redis.call('EXISTS', KEYS[1]) == 1 then redis.call('DECR', KEYS[1]) end"
+
+
+async def reserve_attempt(
+    redis: Redis, settings: Settings, ip_key: str, account_key: str, lock_key: str
+) -> int:
+    """Seconds until this IP/account may try again; 0 = attempt reserved, go ahead."""
+    args = (
+        settings.login_window_minutes * 60,
+        settings.login_ip_max_failures,
+        settings.lockout_max_failures,
+        settings.lockout_minutes * 60,
+    )
+    return int(await redis.eval(RESERVE_ATTEMPT, 3, ip_key, account_key, lock_key, *args))
+
+
+@router.get("/csrf")
+async def csrf(request: Request, response: Response) -> dict[str, str]:
+    """Token for the next state-changing request (pre-session for login)."""
+    settings, _ = state(request)
+    loaded = await load_session(request)
+    token = csrf_for(settings, loaded[0]) if loaded else secrets.token_urlsafe(32)
+    set_cookie(request, response, CSRF_COOKIE, token)
+    response.headers["Cache-Control"] = "no-store"
+    return {"csrf_token": token}
+
+
+@router.post("/login")
+async def login(body: LoginBody, request: Request, response: Response, db: Db) -> Me:
+    check_csrf(request, None)
+    settings, redis = state(request)
+    email = body.email.strip().lower()
+    ip = request.client.host if request.client else "unknown"  # proxy overwrites XFF (T-103)
+    ip_key, account_key = f"vtc:login:fail:ip:{ip}", f"vtc:login:fail:account:{email}"
+    lock_key = f"vtc:login:lock:{email}"
+    wait = await reserve_attempt(redis, settings, ip_key, account_key, lock_key)
+    if wait:
+        raise HTTPException(429, "Too many login attempts", headers={"Retry-After": str(wait)})
+
+    provider: AuthProvider = LocalAuthProvider()
+    user = await provider.authenticate(db, email, body.password)
+    if user is None:
+        log.info("login_failed", ip=ip)  # T-105 audit hook: login_failed
+        raise HTTPException(401, INVALID_LOGIN)
+
+    await redis.delete(account_key, lock_key)  # a correct Nth guess must not stay locked
+    await redis.eval(REFUND_IP, 1, ip_key)
+    roles = list(
+        await db.scalars(
+            select(Role.key)
+            .join(UserRole, UserRole.role_id == Role.id)
+            .where(UserRole.user_id == user.id)
+            .order_by(Role.key)
+        )
+    )
+    user.last_login_at = datetime.now(UTC)
+    me = Me(id=user.id, email=user.email, display_name=user.display_name, roles=roles)
+    await db.commit()
+
+    if old := request.cookies.get(SESSION_COOKIE):  # rotate: never reuse a pre-login id
+        await redis.delete(session_key(old))
+    sid, t = secrets.token_urlsafe(32), now()
+    data = {"user_id": str(me.id), "roles": roles, "created": t, "last_seen": t}
+    await save_session(redis, settings, sid, data)
+    set_cookie(request, response, SESSION_COOKIE, sid)
+    set_cookie(request, response, CSRF_COOKIE, csrf_for(settings, sid))
+    response.headers["Cache-Control"] = "no-store"
+    log.info("login_succeeded", user_id=str(me.id), ip=ip)  # T-105 audit hook: login_succeeded
+    return me
+
+
+@router.post("/logout", status_code=204)
+async def logout(
+    request: Request, response: Response, user: Annotated[CurrentUser, Depends(current_user)]
+) -> None:
+    _, redis = state(request)
+    await redis.delete(session_key(user.session_id))
+    for name in (SESSION_COOKIE, CSRF_COOKIE):
+        response.delete_cookie(name, path="/")
+    log.info("logout", user_id=str(user.id))  # T-105 audit hook: logout
+
+
+@router.get("/me")
+async def me(response: Response, user: Annotated[CurrentUser, Depends(current_user)]) -> Me:
+    response.headers["Cache-Control"] = "no-store"
+    return Me.model_validate(user.model_dump(exclude={"session_id"}))

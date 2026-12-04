@@ -41,6 +41,13 @@ roll back and autogenerate. Alerts resolved over 1 year ago are purged by `purge
 `/healthz` is liveness; `/readyz` checks PostgreSQL and Redis (503 names the one that is down).
 `APP_PROFILE` (`development` | `enterprise_test` | `production`) adds HSTS outside development and hides the docs in production.
 
+Auth (`/api/v1/auth/{csrf,login,logout,me}`): Redis sessions in the `vtc_session` cookie, double-submit CSRF
+(`vtc_csrf` cookie echoed in `X-CSRF-Token`; call `GET /auth/csrf` before login), login lockout and per-IP limits.
+Tunables: `SESSION_IDLE_MINUTES` (30), `SESSION_ABSOLUTE_HOURS` (12), `LOGIN_WINDOW_MINUTES` (15),
+`LOGIN_IP_MAX_FAILURES` (30), `LOCKOUT_MAX_FAILURES` (5), `LOCKOUT_MINUTES` (15). The first admin is created only
+from a shell (password prompted, or first stdin line; never argv): `uv run vtc-admin create-admin --email you@corp`,
+or on the stack `docker compose -f infra/compose/compose.yml -f infra/compose/compose.dev.yml --env-file infra/compose/.env exec fastapi vtc-admin create-admin --email you@corp`.
+
 ## Production build
 
 ```bash

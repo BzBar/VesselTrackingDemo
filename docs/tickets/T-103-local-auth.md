@@ -5,7 +5,7 @@
 | Track | core |
 | Phase | C1 Backend core |
 | Size | L (≤ 2 days) |
-| Status | todo |
+| Status | done (audit PASS) |
 | Depends on | [T-102](T-102-db-schema-migrations.md) |
 | Blocks | [T-104](T-104-rbac.md), [T-110](T-110-web-auth-client.md), [T-207](T-207-ws-gateway.md), [T-401](T-401-entra-id-oidc.md) |
 | Agent | `coding-agent` |
@@ -36,10 +36,19 @@ See [SPEC.md](../../SPEC.md).
 - OIDC (T-401)
 
 ## Acceptance criteria
-- [ ] No HTTP path can create the first admin
-- [ ] N wrong passwords → lockout; counters survive API restart
-- [ ] Logout invalidates the session server-side
-- [ ] Cookie flags verified
+- [x] No HTTP path can create the first admin
+- [x] N wrong passwords → lockout; counters survive API restart
+- [x] Logout invalidates the session server-side
+- [x] Cookie flags verified
 
 ## Tests
 - Integration: login ok/fail, lockout, logout, CSRF reject, expiry
+
+## Open audit findings (Low, not fixed per one-fix-round rule)
+- CSRF enforced only inside `current_user` → deny-by-default router-level CSRF dependency (**moved into T-104 scope**).
+- Roles cached in the session at login → read roles from DB per request (**moved into T-104 scope**).
+- Known admin email can be kept locked out (5 bad tries / 15 min) → key hard lock on (account, ip) with a looser account threshold, or add a break-glass `vtc-admin unlock` CLI.
+- `dummy_hash()` built lazily → one-time timing signal per process; compute at startup.
+- Cookies lack `__Host-` prefix (sibling-subdomain cookie planting) → `__Host-vtc_session`, `__Host-vtc_csrf` when Secure.
+- A legitimate login that reserved before the lock and succeeds after it clears the attacker-set lock (auth.py:257).
+- Smoke user `smoke-…@vtc.local` left in the dev DB (dev only).

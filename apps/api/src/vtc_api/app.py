@@ -15,13 +15,14 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from redis.asyncio import Redis
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from vtc_api import auth
 from vtc_api.settings import Settings
 
 Probe = Callable[[], Awaitable[None]]
@@ -50,6 +51,7 @@ ERROR_CODES = {413: "payload_too_large", 422: "validation_error", 500: "internal
 
 log = structlog.get_logger("vtc_api")
 api_v1 = APIRouter(prefix="/api/v1")
+api_v1.include_router(auth.router)
 
 
 def configure_logging() -> None:
@@ -138,9 +140,12 @@ class HardeningMiddleware:
             )
 
 
-def _dependency_probes(settings: Settings) -> tuple[dict[str, Probe], list[Probe]]:
+def create_app(settings: Settings, probes: Mapping[str, Probe] | None = None) -> FastAPI:
+    """Build the API. `probes` overrides the PostgreSQL/Redis readiness checks (tests)."""
+    configure_logging()
+    # Neither connects until first use, so tests with stub probes need no live services.
     engine = create_async_engine(settings.database_url.get_secret_value(), pool_pre_ping=True)
-    redis = Redis.from_url(settings.redis_url.get_secret_value())
+    redis = Redis.from_url(settings.redis_url.get_secret_value(), decode_responses=True)
 
     async def postgres() -> None:
         async with engine.connect() as conn:
@@ -149,22 +154,13 @@ def _dependency_probes(settings: Settings) -> tuple[dict[str, Probe], list[Probe
     async def redis_ping() -> None:
         await redis.ping()
 
-    return {"postgres": postgres, "redis": redis_ping}, [engine.dispose, redis.aclose]
-
-
-def create_app(settings: Settings, probes: Mapping[str, Probe] | None = None) -> FastAPI:
-    """Build the API. `probes` overrides the PostgreSQL/Redis readiness checks (tests)."""
-    configure_logging()
-    closers: list[Probe] = []
-    if probes is None:
-        probes, closers = _dependency_probes(settings)
-    checks_to_run = probes
+    checks_to_run = {"postgres": postgres, "redis": redis_ping} if probes is None else probes
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
-        for close in closers:
-            await close()
+        await engine.dispose()
+        await redis.aclose()
 
     docs = settings.docs
     app = FastAPI(
@@ -174,6 +170,9 @@ def create_app(settings: Settings, probes: Mapping[str, Probe] | None = None) ->
         redoc_url=None,
         lifespan=lifespan,
     )
+    app.state.settings = settings
+    app.state.redis = redis
+    app.state.db = async_sessionmaker(engine, expire_on_commit=False)
 
     @app.exception_handler(HTTPException)
     async def http_error(_: Request, exc: HTTPException) -> JSONResponse:
@@ -223,7 +222,7 @@ def create_app(settings: Settings, probes: Mapping[str, Probe] | None = None) ->
         allow_origins=settings.allowed_origins,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-        allow_headers=["Content-Type", "Authorization", "X-Request-ID"],
+        allow_headers=["Content-Type", "Authorization", "X-Request-ID", auth.CSRF_HEADER],
         expose_headers=["X-Request-ID"],
     )
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)

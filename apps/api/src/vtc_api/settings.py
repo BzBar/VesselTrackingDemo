@@ -18,13 +18,20 @@ class ProfileDefaults(NamedTuple):
     docs: bool
     hsts: bool
     simulator_allowed: bool
+    secure_cookies: bool  # development drops Secure only for plain-http requests
 
 
 # Everything that differs per APP_PROFILE by default (SPEC §5.10). Env can only override docs.
 PROFILES: dict[Profile, ProfileDefaults] = {
-    "development": ProfileDefaults(docs=True, hsts=False, simulator_allowed=True),
-    "enterprise_test": ProfileDefaults(docs=True, hsts=True, simulator_allowed=True),
-    "production": ProfileDefaults(docs=False, hsts=True, simulator_allowed=False),
+    "development": ProfileDefaults(
+        docs=True, hsts=False, simulator_allowed=True, secure_cookies=False
+    ),
+    "enterprise_test": ProfileDefaults(
+        docs=True, hsts=True, simulator_allowed=True, secure_cookies=True
+    ),
+    "production": ProfileDefaults(
+        docs=False, hsts=True, simulator_allowed=False, secure_cookies=True
+    ),
 }
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 # Word-bounded "dev" so random keys/passwords rarely trip it; hex secrets never contain "v".
@@ -48,6 +55,13 @@ class Settings(BaseSettings):
     docs_enabled: bool | None = None  # None = profile default
     app_version: str = ""  # image build arg (commit SHA); empty = package version
     deploy_stack: Literal["dev", "enterprise"] | None = None  # set by the compose overlay
+    # Auth (T-103, SPEC §5.7). Counters live in Redis, so they survive API restarts.
+    session_idle_minutes: int = Field(default=30, ge=1)
+    session_absolute_hours: int = Field(default=12, ge=1)
+    login_window_minutes: int = Field(default=15, ge=1)  # failure counting window
+    login_ip_max_failures: int = Field(default=30, ge=1)  # per client IP per window
+    lockout_max_failures: int = Field(default=5, ge=1)  # per account per window
+    lockout_minutes: int = Field(default=15, ge=1)
 
     @property
     def docs(self) -> bool:
@@ -56,6 +70,10 @@ class Settings(BaseSettings):
     @property
     def hsts(self) -> bool:
         return PROFILES[self.app_profile].hsts
+
+    @property
+    def secure_cookies(self) -> bool:
+        return PROFILES[self.app_profile].secure_cookies
 
     @field_validator("allowed_origins", "allowed_hosts", mode="before")
     @classmethod

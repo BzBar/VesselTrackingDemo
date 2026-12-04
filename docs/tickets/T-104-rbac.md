@@ -17,6 +17,7 @@ Enforce the role/permission matrix in SPEC §5.7 on every endpoint.
 ## Context
 - SPEC §5.7 permission table
 - Roles: Viewer, Dispatcher, GIS Admin, System Admin
+- **Must do (from T-103 audit):** (1) CSRF deny-by-default: router-level dependency on `/api/v1` for non-safe methods with an explicit exemption list (login/csrf); (2) resolve roles from the DB on each request (not the login-time session copy) so role changes and disabled users take effect immediately.
 
 See [SPEC.md](../../SPEC.md).
 

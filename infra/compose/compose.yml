@@ -29,6 +29,7 @@ services:
     restart: unless-stopped
     ports:
       - '${HTTPS_PORT:-8443}:8443'
+    networks: [default, fastapi]
     environment:
       ALLOWED_CIDRS: ${ALLOWED_CIDRS:-127.0.0.1/32,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}
@@ -95,7 +96,9 @@ services:
     restart: unless-stopped
     # Migrations (T-102) run first; a failed migration stops the container before it serves.
     # Access lines come from the app's structlog JSON log (with request id), not uvicorn.
-    # Trust X-Forwarded-* from any peer: only the proxy can reach this port (no published port).
+    # Trust X-Forwarded-* from any peer: only the proxy can reach this port (`fastapi` network, no
+    # published port); web, legacy api and worker cannot reach it to forge forwarded headers.
+    networks: [fastapi, data]
     command:
       - sh
       - -c
@@ -148,6 +151,7 @@ services:
 
   postgres:
     image: postgis/postgis:16-3.5
+    networks: [default, data]
     # postgis/postgis publishes amd64 only; Apple Silicon runs it emulated.
     platform: linux/amd64
     restart: unless-stopped
@@ -166,6 +170,7 @@ services:
 
   redis:
     image: redis:7-alpine
+    networks: [default, data]
     restart: unless-stopped
     # No password: reachable only on the internal compose network (no published port).
     command: ['redis-server', '--appendonly', 'yes']
@@ -176,6 +181,11 @@ services:
       interval: 10s
       timeout: 3s
       retries: 5
+
+networks:
+  default:
+  fastapi: # proxy <-> fastapi only
+  data: # fastapi -> postgres/redis (also its egress; later outbound calls go via EGRESS_ALLOWLIST)
 
 volumes:
   pgdata:
