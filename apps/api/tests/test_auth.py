@@ -18,7 +18,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from testcontainers.community.postgres import PostgresContainer
 from testcontainers.community.redis import RedisContainer
-from vtc_api import auth, cli
+from vtc_api import auth, cli, rbac
 from vtc_api.app import create_app
 from vtc_api.db.__main__ import main as alembic_cli
 
@@ -312,10 +312,21 @@ async def test_csrf_endpoint_keeps_session_token(c: httpx.AsyncClient, email: st
     assert (await c.get(CSRF)).json()["csrf_token"] == bound
 
 
-def test_no_http_path_creates_users() -> None:
-    paths = create_app(make_settings(), probes={}).openapi()["paths"]
-    writes = {p for p, ops in paths.items() if {"post", "put", "patch", "delete"} & set(ops)}
-    assert writes == {LOGIN, LOGOUT}
+def test_no_http_path_creates_users_without_an_admin() -> None:
+    # The first admin comes from the CLI; HTTP user writes all need users:manage (T-104).
+    app = create_app(make_settings(), probes={})
+    writes = {
+        r.path: rbac.access(r)
+        for r in rbac.api_routes(app.routes)
+        if {"POST", "PUT", "PATCH", "DELETE"} & (r.methods or set())
+    }
+    assert writes == {
+        LOGIN: "public",
+        LOGOUT: "authenticated",
+        "/api/v1/users": "users:manage",
+        "/api/v1/users/{user_id}": "users:manage",
+        "/api/v1/users/{user_id}/roles": "users:manage",
+    }
 
 
 def run_cli(monkeypatch: pytest.MonkeyPatch, stdin: str, *argv: str) -> None:

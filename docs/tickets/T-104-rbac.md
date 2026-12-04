@@ -5,7 +5,7 @@
 | Track | core |
 | Phase | C1 Backend core |
 | Size | M (≤ 1 day) |
-| Status | todo |
+| Status | done (audit PASS) |
 | Depends on | [T-103](T-103-local-auth.md) |
 | Blocks | [T-105](T-105-audit-log.md), [T-108](T-108-arcgis-feed-proxy.md), [T-109](T-109-config-crud.md) |
 | Agent | `coding-agent` |
@@ -32,8 +32,18 @@ See [SPEC.md](../../SPEC.md).
 - Fleet-group row-level visibility (SPEC §9.3 Q4)
 
 ## Acceptance criteria
-- [ ] Test enumerates all routes: each has a permission or is marked public
-- [ ] Matrix test: each role × permission returns 2xx/403 as expected
+- [x] Test enumerates all routes: each has a permission or is marked public
+- [x] Matrix test: each role × permission returns 2xx/403 as expected
 
 ## Tests
 - Integration: matrix test, last-admin protection
+
+## Open audit findings (Low, not fixed per one-fix-round rule)
+- Routes with only `Depends(current_user)` count as "authenticated" without a permission → accept only an explicit allowlist (/auth/me, /auth/logout).
+- A catch-all-parameter mount (`app.mount("/{x}", ...)`) still passes `check_routes` → refuse non-API routes whose path contains `{`.
+- No concurrency test for two admins demoting each other (expect one 200, one 409).
+- `RoleKey` (users.py), `db.models.ROLES` and `rbac.ROLE_PERMISSIONS` keys duplicated without a consistency test.
+- Login builds its own roles query instead of reusing `users_with_roles()`.
+- test_rbac imports test_auth fixtures (F401/F811 ignore) → move to `tests/conftest.py`.
+- T-207 needs a WebSocket variant of the session check (`current_user` takes a `Request`).
+- Smoke users `smoke-admin-…@`, `smoke-viewer-…@vtc.local` left in the dev DB.

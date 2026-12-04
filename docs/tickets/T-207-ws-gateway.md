@@ -23,6 +23,7 @@ See [SPEC.md](../../SPEC.md).
 ## Scope
 **In**
 - FastAPI WebSocket `/ws`: session cookie + Origin check at handshake, permission check
+- WS handshake: session auth + Origin allowlist check (CSRF middleware skips websocket scopes) — from T-104 audit
 - `subscribe {bbox, filters}` → snapshot via `GEOSEARCH`, then 1 s throttled deltas from Redis pub/sub
 - `GET /tracks?bbox=` and `GET /tracks/{id}` (with trail) REST endpoints
 - Works with multiple Uvicorn workers; per-connection rate limit; heartbeat

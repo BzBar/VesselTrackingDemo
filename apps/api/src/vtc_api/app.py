@@ -10,7 +10,7 @@ from http import HTTPStatus
 from importlib.metadata import version
 
 import structlog
-from fastapi import APIRouter, FastAPI, Request
+from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from redis.asyncio import Redis
@@ -22,7 +22,7 @@ from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from vtc_api import auth
+from vtc_api import auth, rbac, users
 from vtc_api.settings import Settings
 
 Probe = Callable[[], Awaitable[None]]
@@ -47,11 +47,14 @@ SECURITY_HEADERS = {
 }
 HSTS = "max-age=63072000; includeSubDomains"
 # Stable codes where HTTPStatus phrases differ across Python versions (413) or say too little.
+# Pre-session login checks the (unbound) CSRF pair itself; a session cookie may be stale there.
+CSRF_EXEMPT = frozenset({"/api/v1/auth/login"})
 ERROR_CODES = {413: "payload_too_large", 422: "validation_error", 500: "internal_error"}
 
 log = structlog.get_logger("vtc_api")
 api_v1 = APIRouter(prefix="/api/v1")
 api_v1.include_router(auth.router)
+api_v1.include_router(users.router)
 
 
 def configure_logging() -> None:
@@ -140,6 +143,28 @@ class HardeningMiddleware:
             )
 
 
+class CsrfMiddleware:
+    """Deny by default: every non-safe request needs the double-submit CSRF pair, bound to the
+    session when a session cookie is sent. CSRF_EXEMPT paths skip it and check it themselves."""
+
+    def __init__(self, app: ASGIApp, settings: Settings) -> None:
+        self.app = app
+        self.settings = settings
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if (
+            scope["type"] == "http"
+            and scope["method"] not in auth.SAFE_METHODS
+            and scope["path"] not in CSRF_EXEMPT
+        ):
+            request = Request(scope)
+            sid = request.cookies.get(auth.SESSION_COOKIE)
+            if not auth.csrf_valid(request, auth.csrf_for(self.settings, sid) if sid else None):
+                await error_response(403, auth.CSRF_ERROR)(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
+
+
 def create_app(settings: Settings, probes: Mapping[str, Probe] | None = None) -> FastAPI:
     """Build the API. `probes` overrides the PostgreSQL/Redis readiness checks (tests)."""
     configure_logging()
@@ -157,7 +182,8 @@ def create_app(settings: Settings, probes: Mapping[str, Probe] | None = None) ->
     checks_to_run = {"postgres": postgres, "redis": redis_ping} if probes is None else probes
 
     @asynccontextmanager
-    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        rbac.check_routes(app.routes)  # deny by default: refuse to start with an unmarked route
         yield
         await engine.dispose()
         await redis.aclose()
@@ -205,7 +231,7 @@ def create_app(settings: Settings, probes: Mapping[str, Probe] | None = None) ->
         body = {"status": "ok" if ready else "unavailable", "checks": checks}
         return JSONResponse(body, status_code=200 if ready else 503)
 
-    @app.get("/api/v1/config/public")
+    @app.get("/api/v1/config/public", dependencies=[Depends(auth.public)])
     async def public_config() -> JSONResponse:
         """Runtime config for the web app at boot (SPEC §5.10). Public: no secrets or URLs."""
         body = {
@@ -216,6 +242,7 @@ def create_app(settings: Settings, probes: Mapping[str, Probe] | None = None) ->
         return JSONResponse(body, headers={"Cache-Control": "public, max-age=60"})
 
     app.include_router(api_v1)
+    app.add_middleware(CsrfMiddleware, settings=settings)
     # Added last = outermost: hardening wraps host/CORS rejections too.
     app.add_middleware(
         CORSMiddleware,

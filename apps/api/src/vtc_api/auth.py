@@ -1,8 +1,11 @@
 """Login, Redis sessions, CSRF and login throttling (SPEC §5.7; replaces legacy G1/G2/G7).
 
 Session: opaque 256-bit id in the HttpOnly `vtc_session` cookie; Redis stores it under its
-SHA-256 with user id, role keys, created and last-seen. Idle and absolute timeouts are checked
-on every request; the Redis TTL only garbage-collects.
+SHA-256 with user id, created and last-seen only. Status and roles are read from the DB on every
+request, so disabling a user or removing a role takes effect immediately. Idle and absolute
+timeouts are checked on every request; the Redis TTL only garbage-collects.
+
+CSRF is enforced for every non-safe request by CsrfMiddleware (app.py), deny by default.
 
 CSRF: double-submit. `vtc_csrf` (readable by JS) must equal the `X-CSRF-Token` header on every
 state-changing request. After login the token is an HMAC of the session id with SESSION_SECRET,
@@ -27,7 +30,8 @@ from argon2.exceptions import InvalidHashError, VerificationError
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
 from redis.asyncio import Redis
-from sqlalchemy import func, select
+from sqlalchemy import Select, func, select
+from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.exceptions import HTTPException
 
@@ -130,14 +134,31 @@ def csrf_for(settings: Settings, sid: str) -> str:
     return hmac.new(secret, b"csrf:" + sid.encode(), hashlib.sha256).hexdigest()
 
 
-def check_csrf(request: Request, expected: str | None) -> None:
+CSRF_ERROR = "CSRF token missing or invalid"
+
+
+def csrf_valid(request: Request, expected: str | None) -> bool:
     header = request.headers.get(CSRF_HEADER, "").encode()
     cookie = request.cookies.get(CSRF_COOKIE, "").encode()
     ok = bool(header) and hmac.compare_digest(header, cookie)
     if expected is not None:
         ok = ok and hmac.compare_digest(header, expected.encode())
-    if not ok:
-        raise HTTPException(403, "CSRF token missing or invalid")
+    return ok
+
+
+def check_csrf(request: Request, expected: str | None) -> None:
+    if not csrf_valid(request, expected):
+        raise HTTPException(403, CSRF_ERROR)
+
+
+def user_sessions_key(user_id: uuid.UUID) -> str:
+    return f"vtc:user_sessions:{user_id}"
+
+
+async def kill_sessions(redis: Redis, user_id: uuid.UUID) -> None:
+    """Delete every session of the user (disable, T-104)."""
+    key = user_sessions_key(user_id)
+    await redis.delete(*await redis.smembers(key), key)
 
 
 def set_cookie(request: Request, response: Response, name: str, value: str) -> None:
@@ -163,24 +184,39 @@ class CurrentUser(Me):
     session_id: str
 
 
+def users_with_roles() -> Select[User, list[str]]:
+    """Users with their sorted role keys, in one query."""
+    keys = func.array_remove(func.array_agg(aggregate_order_by(Role.key, Role.key)), None)
+    return (
+        select(User, keys)
+        .outerjoin(UserRole, UserRole.user_id == User.id)
+        .outerjoin(Role, Role.id == UserRole.role_id)
+        .group_by(User.id)
+    )
+
+
+def public() -> None:
+    """Access marker for routes that need no session (rbac.check_routes)."""
+
+
 async def current_user(request: Request, db: Db) -> CurrentUser:
-    """Dependency for every authenticated route; enforces CSRF on state-changing methods."""
+    """Signed-in user; status and roles come from the DB on every request."""
     loaded = await load_session(request)
     if loaded is None:
         raise HTTPException(401, "Not authenticated")
     sid, data = loaded
-    settings, redis = state(request)
-    if request.method not in SAFE_METHODS:
-        check_csrf(request, csrf_for(settings, sid))
-    user = await db.get(User, uuid.UUID(data["user_id"]))
-    if user is None or user.status != "active":
-        await redis.delete(session_key(sid))
+    row = (
+        await db.execute(users_with_roles().where(User.id == uuid.UUID(data["user_id"])))
+    ).one_or_none()
+    if row is None or row[0].status != "active":
+        await state(request)[1].delete(session_key(sid))
         raise HTTPException(401, "Not authenticated")
+    user, roles = row
     return CurrentUser(
         id=user.id,
         email=user.email,
         display_name=user.display_name,
-        roles=data["roles"],
+        roles=roles,
         session_id=sid,
     )
 
@@ -225,7 +261,7 @@ async def reserve_attempt(
     return int(await redis.eval(RESERVE_ATTEMPT, 3, ip_key, account_key, lock_key, *args))
 
 
-@router.get("/csrf")
+@router.get("/csrf", dependencies=[Depends(public)])
 async def csrf(request: Request, response: Response) -> dict[str, str]:
     """Token for the next state-changing request (pre-session for login)."""
     settings, _ = state(request)
@@ -236,7 +272,7 @@ async def csrf(request: Request, response: Response) -> dict[str, str]:
     return {"csrf_token": token}
 
 
-@router.post("/login")
+@router.post("/login", dependencies=[Depends(public)])
 async def login(body: LoginBody, request: Request, response: Response, db: Db) -> Me:
     check_csrf(request, None)
     settings, redis = state(request)
@@ -271,8 +307,11 @@ async def login(body: LoginBody, request: Request, response: Response, db: Db) -
     if old := request.cookies.get(SESSION_COOKIE):  # rotate: never reuse a pre-login id
         await redis.delete(session_key(old))
     sid, t = secrets.token_urlsafe(32), now()
-    data = {"user_id": str(me.id), "roles": roles, "created": t, "last_seen": t}
+    data = {"user_id": str(me.id), "created": t, "last_seen": t}
     await save_session(redis, settings, sid, data)
+    sessions = user_sessions_key(me.id)  # index for kill_sessions; stale members are harmless
+    await redis.sadd(sessions, session_key(sid))
+    await redis.expire(sessions, settings.session_absolute_hours * 3600)
     set_cookie(request, response, SESSION_COOKIE, sid)
     set_cookie(request, response, CSRF_COOKIE, csrf_for(settings, sid))
     response.headers["Cache-Control"] = "no-store"

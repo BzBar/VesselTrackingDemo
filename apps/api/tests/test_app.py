@@ -6,10 +6,11 @@ from typing import Any
 import httpx
 import pytest
 from api_settings import make_settings
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from pydantic import BaseModel
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 from vtc_api.app import create_app
+from vtc_api.auth import public
 
 Probe = Callable[[], Awaitable[None]]
 
@@ -109,17 +110,20 @@ async def test_untrusted_host_rejected() -> None:
     assert r.status_code == 400
 
 
+CSRF_PAIR = {"X-CSRF-Token": "t", "Cookie": "vtc_csrf=t"}  # pre-session double-submit
+
+
 def echo_app() -> FastAPI:
     class Item(BaseModel):
         name: str
 
     app = build()
 
-    @app.post("/api/v1/echo")
+    @app.post("/api/v1/echo", dependencies=[Depends(public)])
     async def echo(item: Item) -> Item:
         return item
 
-    @app.get("/api/v1/boom")
+    @app.get("/api/v1/boom", dependencies=[Depends(public)])
     async def boom() -> None:
         raise RuntimeError("db password=hunter2")
 
@@ -139,13 +143,13 @@ async def test_chunked_body_too_large_413() -> None:
             yield b"x" * (1024 * 1024)
 
     async with client(echo_app()) as c:
-        r = await c.post("/api/v1/echo", content=chunks())
+        r = await c.post("/api/v1/echo", content=chunks(), headers=CSRF_PAIR)
     assert r.status_code == 413
 
 
 async def test_validation_error_shape() -> None:
     async with client(echo_app()) as c:
-        r = await c.post("/api/v1/echo", json={}, headers={"X-Request-ID": "req-1"})
+        r = await c.post("/api/v1/echo", json={}, headers={"X-Request-ID": "req-1", **CSRF_PAIR})
     assert r.status_code == 422
     assert r.json() == {
         "error": {
