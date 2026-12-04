@@ -5,7 +5,7 @@
 | Track | core |
 | Phase | C0 Foundation |
 | Size | M (≤ 1 day) |
-| Status | todo |
+| Status | done |
 | Depends on | [T-003](T-003-domain-python-fixtures.md) |
 | Blocks | [T-110](T-110-web-auth-client.md) |
 | Agent | `coding-agent` |
@@ -32,9 +32,9 @@ See [SPEC.md](../../SPEC.md).
 - Refactoring components (Phase 3)
 
 ## Acceptance criteria
-- [ ] `make dev` runs web + legacy API and the app works as before
-- [ ] No requests to fonts.googleapis.com
-- [ ] `pnpm --filter web build` outputs static files
+- [x] `make dev` runs web + legacy API and the app works as before
+- [x] No requests to fonts.googleapis.com
+- [x] `pnpm --filter web build` outputs static files
 
 ## Tests
 - Manual smoke; build check

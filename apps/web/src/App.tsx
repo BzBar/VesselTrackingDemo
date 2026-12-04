@@ -31,6 +31,7 @@ import type {
   WindGridPayload,
   WorkspaceTab,
 } from './types/tracking.ts';
+import {apiUrl} from './utils/api.ts';
 import {evaluateGeofences, type ZonePresenceState} from './utils/geofenceEngine.ts';
 import {
   buildSampleGulfCorridorShpFile,
@@ -175,7 +176,7 @@ export default function App() {
   // Check Admin configuration status on mount
   useEffect(() => {
     let active = true;
-    fetch('/api/admin/status')
+    fetch(apiUrl('/api/admin/status'))
       .then((res) => res.json())
       .then((data: {mode?: 'unclaimed' | 'claimed' | 'env'}) => {
         if (active && data.mode) {
@@ -203,7 +204,7 @@ export default function App() {
     let active = true;
     const loadWind = async () => {
       try {
-        const res = await fetch('/api/weather/thailand-wind');
+        const res = await fetch(apiUrl('/api/weather/thailand-wind'));
         if (!res.ok) return;
         const data = (await res.json()) as WindGridPayload;
         if (active) setWindGrid(data);
@@ -225,8 +226,8 @@ export default function App() {
     const loadMarineAndRadar = async () => {
       try {
         const [marineRes, radarRes] = await Promise.all([
-          fetch('/api/weather/thailand-marine'),
-          fetch('/api/weather/thailand-radar'),
+          fetch(apiUrl('/api/weather/thailand-marine')),
+          fetch(apiUrl('/api/weather/thailand-radar')),
         ]);
         if (marineRes.ok) {
           const mData = (await marineRes.json()) as {stations?: MetOceanStation[]};
@@ -517,7 +518,7 @@ export default function App() {
   const handleSubmitAdminPasscode = useCallback(
     async (passcode: string, isInitialClaim: boolean) => {
       const endpoint = isInitialClaim ? '/api/admin/claim' : '/api/admin/login';
-      const res = await fetch(endpoint, {
+      const res = await fetch(apiUrl(endpoint), {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({passcode}),
@@ -540,7 +541,7 @@ export default function App() {
 
   const handleLockAdmin = useCallback(async () => {
     if (adminToken) {
-      fetch('/api/admin/logout', {
+      fetch(apiUrl('/api/admin/logout'), {
         method: 'POST',
         headers: {Authorization: `Bearer ${adminToken}`},
       }).catch(() => {});
@@ -557,7 +558,7 @@ export default function App() {
         throw new Error('Admin authentication required.');
       }
       const res = await fetch(
-        `/api/arcgis/probe?url=${encodeURIComponent(serviceUrl)}`,
+        apiUrl(`/api/arcgis/probe?url=${encodeURIComponent(serviceUrl)}`),
         {
           headers: {Authorization: `Bearer ${adminToken}`},
         },
@@ -582,7 +583,7 @@ export default function App() {
 
       if (isFeatureLayer) {
         const featRes = await fetch(
-          `/api/arcgis/feature?url=${encodeURIComponent(serviceUrl)}`,
+          apiUrl(`/api/arcgis/feature?url=${encodeURIComponent(serviceUrl)}`),
           {
             headers: {Authorization: `Bearer ${adminToken}`},
           },
@@ -647,12 +648,12 @@ export default function App() {
         trimmedUrl.startsWith('/api/feeds/demo-ais?');
 
       const res = isLocalDemoAis
-        ? await fetch('/api/feeds/demo-ais', {
+        ? await fetch(apiUrl('/api/feeds/demo-ais'), {
             headers: {
               Authorization: `Bearer ${adminToken}`,
             },
           })
-        : await fetch('/api/feeds/test', {
+        : await fetch(apiUrl('/api/feeds/test'), {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',

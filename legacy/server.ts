@@ -5,12 +5,6 @@ import express, {
   type Request,
   type Response,
 } from 'express';
-import fs from 'fs';
-import path from 'path';
-import {fileURLToPath} from 'url';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 const SESSION_SECRET =
   process.env.ADMIN_SESSION_SECRET || crypto.randomBytes(32).toString('hex');
@@ -120,7 +114,7 @@ function requireAdmin(req: Request, res: Response, next: NextFunction): void {
   next();
 }
 
-const PORT = Number(process.env.PORT) || 3000;
+const PORT = Number(process.env.PORT) || 3001;
 const HOST = '0.0.0.0';
 
 // Thailand + Gulf of Thailand Wind Grid (7x7 = 49 points)
@@ -1117,23 +1111,8 @@ async function startServer() {
     }
   });
 
-  if (process.env.NODE_ENV !== 'production') {
-    const {createServer: createViteServer} = await import('vite');
-    const vite = await createViteServer({
-      server: {middlewareMode: true},
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
-  } else {
-    const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req: Request, res: Response) => {
-      res.sendFile(path.join(distDir, 'index.html'));
-    });
-  }
-
   app.listen(PORT, HOST, () => {
-    console.log(`Vessel Tracking(Demo) server listening on http://${HOST}:${PORT}`);
+    console.log(`Vessel Tracking(Demo) legacy API listening on http://${HOST}:${PORT}`);
   });
 }
 

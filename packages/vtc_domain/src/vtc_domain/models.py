@@ -1,4 +1,5 @@
-"""Pydantic ports of src/types/tracking.ts (domain types only) plus NormalizedTrack (SPEC §6.3).
+"""Pydantic ports of apps/web/src/types/tracking.ts (domain types only) plus NormalizedTrack
+(SPEC §6.3).
 
 Ported models read and write the TS camelCase JSON via aliases; Python code uses snake_case.
 """

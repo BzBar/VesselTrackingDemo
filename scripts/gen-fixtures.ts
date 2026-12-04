@@ -1,7 +1,7 @@
 // Writes packages/fixtures/*.json from the TS originals (SPEC §7). Run: make fixtures
-// normalizers.json is hand-written (the TS normalizers live inline in server.ts) and is not touched.
+// normalizers.json is hand-written (the TS normalizers live inline in legacy/server.ts) and is not touched.
 import { writeFileSync } from 'node:fs';
-import { evaluateGeofences, type ZonePresenceState } from '../src/utils/geofenceEngine.ts';
+import { evaluateGeofences, type ZonePresenceState } from '../apps/web/src/utils/geofenceEngine.ts';
 import {
   computeBearingDeg,
   computePolygonAreaSqKm,
@@ -13,7 +13,7 @@ import {
   isPointInsideGeometry,
   movePointAlongBearing,
   sampleWindAt,
-} from '../src/utils/spatialMath.ts';
+} from '../apps/web/src/utils/spatialMath.ts';
 import type {
   GeofenceGeometry,
   GeofenceRuleType,
@@ -21,7 +21,7 @@ import type {
   GeofenceZone,
   TrackAsset,
   WindGridPayload,
-} from '../src/types/tracking.ts';
+} from '../apps/web/src/types/tracking.ts';
 
 const OUT = new URL('../packages/fixtures/', import.meta.url);
 const write = (name: string, data: unknown): void => {

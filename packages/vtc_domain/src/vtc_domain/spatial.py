@@ -1,4 +1,4 @@
-"""Port of src/utils/spatialMath.ts. Same formulas, same spherical earth, no I/O."""
+"""Port of apps/web/src/utils/spatialMath.ts. Same formulas, same spherical earth, no I/O."""
 
 import math
 from typing import Literal

@@ -51,5 +51,6 @@ jobs:
       - run: pnpm exec eslint .
       - run: pnpm exec prettier --check .
       - run: pnpm exec tsc --noEmit
-      - run: pnpm exec vitest run
-      - run: pnpm build
+      - run: pnpm exec tsc -p apps/web --noEmit
+      - run: pnpm --filter @vtc/web test
+      - run: pnpm --filter @vtc/web build

@@ -1,4 +1,4 @@
-"""packages/fixtures/normalizers.json is hand-written from server.ts /api/feeds/test (the TS
+"""packages/fixtures/normalizers.json is hand-written from legacy/server.ts /api/feeds/test (the TS
 normalizers are inline in the route, so they cannot be imported to generate it)."""
 
 from datetime import UTC, datetime

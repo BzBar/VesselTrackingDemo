@@ -1,4 +1,4 @@
-"""Port of src/utils/geofenceEngine.ts: same state machine, real time instead of sim speed.
+"""Port of apps/web/src/utils/geofenceEngine.ts: same state machine, real time instead of sim speed.
 
 The TS engine scaled loiter dwell by simSpeedMultiplier; here dwell is wall-clock time, which
 equals the TS result with multiplier 1 (how packages/fixtures/geofence_scenarios.json is made).

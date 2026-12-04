@@ -1,4 +1,5 @@
-"""Port of the feed normalizers in server.ts `/api/feeds/test` (OpenSky, ADS-B v2, generic JSON).
+"""Port of the feed normalizers in legacy/server.ts `/api/feeds/test` (OpenSky, ADS-B v2,
+generic JSON).
 
 Input is already-parsed JSON (no I/O). Field coercion follows JS `Number()` / `String()` / `??`
 so results match the TS route. Deliberate differences: rows that are not objects/arrays are

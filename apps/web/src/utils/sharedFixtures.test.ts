@@ -19,7 +19,7 @@ import {
 } from './spatialMath.ts';
 
 const load = <T,>(name: string): T =>
-  JSON.parse(readFileSync(new URL(`../../packages/fixtures/${name}`, import.meta.url), 'utf8')) as T;
+  JSON.parse(readFileSync(new URL(`../../../../packages/fixtures/${name}`, import.meta.url), 'utf8')) as T;
 
 const ABS = 1e-9;
 const close = (got: number, want: number, rel = 0): void => {

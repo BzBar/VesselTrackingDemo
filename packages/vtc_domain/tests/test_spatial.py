@@ -1,4 +1,4 @@
-"""Shared fixtures from packages/fixtures, generated from src/utils/spatialMath.ts.
+"""Shared fixtures from packages/fixtures, generated from apps/web/src/utils/spatialMath.ts.
 
 Tolerance: distances (km, nm), bearings (deg), moved points (deg), centers (deg) and wind
 (kts) abs 1e-9; areas rel 1e-9 (sq km reach 1e8); booleans and strings exact.
