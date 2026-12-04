@@ -65,3 +65,10 @@ def test_only_proxy_shares_a_network_with_fastapi_besides_postgres_and_redis() -
         "proxy",
         "fastapi",
     }
+
+
+def test_non_v1_api_paths_are_404_not_web() -> None:
+    conf = (COMPOSE / "proxy" / "default.conf").read_text()
+    for location in ("location = /api {", "location /api/ {"):
+        block = conf.split(location, 1)[1].split("}", 1)[0]
+        assert "return 404;" in block, location

@@ -12,9 +12,6 @@ services:
     volumes:
       - ./certs:/etc/nginx/certs:ro # self-signed dev cert from `make certs`
 
-  api:
-    environment: *dev-env
-
   fastapi:
     environment: *dev-env
 

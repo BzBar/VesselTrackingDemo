@@ -12,7 +12,7 @@ describe('loadRuntimeConfig', () => {
     expect(fetchFn).toHaveBeenCalledWith('/api/v1/config/public');
   });
 
-  it('falls back when the endpoint is unreachable (legacy-only dev)', async () => {
+  it('falls back when the endpoint is unreachable', async () => {
     const fetchFn = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));
     expect(await loadRuntimeConfig(fetchFn)).toEqual({profile: null, features: {}, version: null});
   });

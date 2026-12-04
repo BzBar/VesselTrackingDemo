@@ -15,14 +15,12 @@ import {
   FileUp,
   Globe,
   Info,
-  LogOut,
   Pentagon,
   Plus,
   Power,
   RotateCcw,
   Search,
   ShieldAlert,
-  ShieldCheck,
   Ship,
   Trash2,
   X,
@@ -31,7 +29,6 @@ import {
   API_ADAPTER_CATALOG,
   FREE_LIVE_API_PRESETS,
 } from '../data/thailandFleetSeed.ts';
-import {AdminGatePanel} from './AdminGatePanel.tsx';
 import {HelicopterIcon} from './HelicopterIcon.tsx';
 import type {
   AlertSeverity,
@@ -83,7 +80,7 @@ interface OperationsDrawerProps {
   onTestApiSource: (
     endpointUrl: string,
     authToken: string,
-    adapterType?: string,
+    domain: ApiAdapterDomain,
   ) => Promise<unknown>;
   onAddManagedApi: (input: {
     alias: string;
@@ -101,11 +98,7 @@ interface OperationsDrawerProps {
   onRenameExtentBookmark: (id: string, label: string) => void;
   onDeleteExtentBookmark: (id: string) => void;
   onResetExtentBookmarks: () => void;
-  isAdminAuthenticated: boolean;
-  adminMode: 'unclaimed' | 'claimed' | 'env';
-  onSubmitAdminPasscode: (passcode: string, isInitialClaim: boolean) => Promise<void>;
-  onLockAdmin: () => void;
-  onReturnToOperations: () => void;
+  canHandleAlerts: boolean;
 }
 
 const FLEET_GROUPS: Array<'ALL' | FleetGroup> = [
@@ -183,11 +176,7 @@ export function OperationsDrawer({
   onRenameExtentBookmark,
   onDeleteExtentBookmark,
   onResetExtentBookmarks,
-  isAdminAuthenticated,
-  adminMode,
-  onSubmitAdminPasscode,
-  onLockAdmin,
-  onReturnToOperations,
+  canHandleAlerts,
 }: OperationsDrawerProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [domainFilter, setDomainFilter] = useState<'all' | 'vessel' | 'helicopter'>('all');
@@ -297,7 +286,7 @@ export function OperationsDrawer({
     setSourcePreview(null);
     setSourceFeedback(null);
     try {
-      const result = await onTestApiSource(sourceUrl.trim(), sourceToken);
+      const result = await onTestApiSource(sourceUrl.trim(), sourceToken, sourceDomain);
       setSourcePreview(JSON.stringify(result, null, 2).slice(0, 800));
       setSourceFeedback({
         type: 'ok',
@@ -504,7 +493,7 @@ export function OperationsDrawer({
                   Spatial Alert Feed · Last 3h ({recentAlerts.length})
                 </span>
               </button>
-              {alertsExpanded && unackCount > 0 && (
+              {canHandleAlerts && alertsExpanded && unackCount > 0 && (
                 <button
                   type="button"
                   onClick={onAcknowledgeAllAlerts}
@@ -556,7 +545,7 @@ export function OperationsDrawer({
                           <Crosshair className="w-3 h-3" />
                           Focus Target
                         </button>
-                        {!alert.acknowledged && (
+                        {canHandleAlerts && !alert.acknowledged && (
                           <button
                             type="button"
                             onClick={() => onAcknowledgeAlert(alert.id)}
@@ -575,33 +564,6 @@ export function OperationsDrawer({
           </div>
         </div>
       )}
-
-      {/* ADMIN SESSION STATUS OR LOCK GATE FOR PROTECTED TABS */}
-      {activeTab !== 'operations' && !isAdminAuthenticated ? (
-        <AdminGatePanel
-          targetTab={activeTab}
-          adminMode={adminMode}
-          onSubmitPasscode={onSubmitAdminPasscode}
-          onReturnToOperations={onReturnToOperations}
-        />
-      ) : (
-        <>
-          {activeTab !== 'operations' && isAdminAuthenticated && (
-            <div className="px-3.5 py-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B1120] flex items-center justify-between gap-2 text-xs">
-              <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-400">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                Admin Session Active
-              </span>
-              <button
-                type="button"
-                onClick={onLockAdmin}
-                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              >
-                <LogOut className="w-3 h-3" />
-                Lock Admin
-              </button>
-            </div>
-          )}
 
           {/* TAB 2: GEOFENCES & SPATIAL INTELLIGENCE */}
           {activeTab === 'geofences' && (
@@ -1497,8 +1459,6 @@ export function OperationsDrawer({
             )}
           </section>
         </div>
-      )}
-        </>
       )}
     </aside>
   );

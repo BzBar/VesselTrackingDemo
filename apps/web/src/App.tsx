@@ -1,8 +1,12 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {Lock, Moon, Sun} from 'lucide-react';
+import {LogOut, Moon, Sun} from 'lucide-react';
+import {can, type Me, useLogout} from './api/auth.ts';
+import {api, call} from './api/client.ts';
+import type {components} from './api/schema';
 import {AssetInspectorPanel} from './components/AssetInspectorPanel.tsx';
 import {GeofenceRuleModal} from './components/GeofenceRuleModal.tsx';
 import {OperationsDrawer} from './components/OperationsDrawer.tsx';
+import {UsersPanel} from './components/UsersPanel.tsx';
 import {ThailandMapViewport} from './components/ThailandMapViewport.tsx';
 import {
   INITIAL_FLEET,
@@ -24,14 +28,12 @@ import type {
   MapToolMode,
   MapViewportSnapshot,
   MetOceanStation,
-  NormalizedExternalTrack,
   SpatialAlertEvent,
   TrackAsset,
   WeatherLayerState,
   WindGridPayload,
   WorkspaceTab,
 } from './types/tracking.ts';
-import {apiUrl} from './utils/api.ts';
 import {profileBadge, useRuntimeConfig} from './utils/runtimeConfig.ts';
 import {evaluateGeofences, type ZonePresenceState} from './utils/geofenceEngine.ts';
 import {
@@ -48,6 +50,23 @@ import {
 
 const LAYER_COLORS = ['#06B6D4', '#F59E0B', '#10B981', '#8B5CF6', '#EC4899'];
 const EXTENT_BOOKMARKS_STORAGE_KEY = 'vessel_tracking_extent_bookmarks_v1';
+const DEMO_AIS_PATH = '/api/v1/feeds/demo-ais';
+// Nav tabs: [id, desktop label, mobile label, permission needed (SPEC §5.7)].
+const TABS: Array<[WorkspaceTab, string, string, string | null]> = [
+  ['operations', 'Live Operations', 'Operations', null],
+  ['geofences', 'Geofences & Rules', 'Geofences', 'geofences:manage'],
+  ['gis', 'GIS & Basemaps', 'GIS / .shp', 'gis:manage'],
+  ['adapters', 'API Adapters', 'APIs', 'data_sources:manage'],
+  ['users', 'Users', 'Users', 'users:manage'],
+];
+
+type NormalizedTrack = components['schemas']['NormalizedTrack'];
+interface FeedResult {
+  adapterType: string;
+  tracks: NormalizedTrack[];
+  metoceanStations?: Array<Omit<MetOceanStation, 'sourceAlias'>>;
+  radarTileUrl?: string;
+}
 
 function loadInitialExtentBookmarks(): ExtentBookmark[] {
   try {
@@ -80,38 +99,42 @@ function loadInitialExtentBookmarks(): ExtentBookmark[] {
 }
 
 function mapNormalizedTracksToAssets(
-  tracks: NormalizedExternalTrack[],
+  tracks: NormalizedTrack[],
   domain: AssetDomain,
   alias: string,
   sourceId: string,
 ): TrackAsset[] {
   return tracks.map((t, idx) => ({
-    id: `${sourceId}-${t.id}-${idx}`,
+    id: `${sourceId}-${t.identifier}-${idx}`,
     domain,
     identifier: t.identifier,
-    callsign: t.callsign,
-    name: t.name || t.callsign,
+    callsign: t.callsign ?? t.identifier,
+    name: t.name || t.callsign || t.identifier,
     assetType: domain === 'vessel' ? 'PSV' : 'AW139',
     fleetGroup:
       domain === 'vessel' ? 'Third-Party Transit' : 'U-Tapao Aviation Ops',
     lat: t.lat,
     lon: t.lon,
-    speedKts: Math.max(0, t.speedKts),
-    headingDeg: Number.isFinite(t.headingDeg) ? t.headingDeg : 0,
-    altitudeFt: domain === 'vessel' ? 0 : Math.max(0, t.altitudeFt),
+    speedKts: Math.max(0, t.speed_kts ?? 0),
+    headingDeg: t.heading_deg ?? 0,
+    altitudeFt: domain === 'vessel' ? 0 : Math.max(0, t.altitude_ft ?? 0),
     navStatus: `Live API (${alias})`,
     destination: t.destination || 'THAILAND',
     etaLabel: 'LIVE',
-    operator: t.operator || alias,
+    operator: alias,
     sourceAdapter: alias,
     trail: [[t.lat, t.lon]],
     waypoints: [[t.lat, t.lon]],
     waypointIndex: 0,
-    baseSpeedKts: Math.max(0, t.speedKts),
+    baseSpeedKts: Math.max(0, t.speed_kts ?? 0),
   }));
 }
 
-export default function App() {
+export default function App({me}: {me: Me}) {
+  const allowed = (tab: WorkspaceTab) => {
+    const permission = TABS.find(([id]) => id === tab)?.[3];
+    return !permission || can(me, permission);
+  };
   const [isDark, setIsDark] = useState(true);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('operations');
 
@@ -157,9 +180,7 @@ export default function App() {
   const [draftGeometry, setDraftGeometry] = useState<GeofenceGeometry | null>(null);
   const [editingZone, setEditingZone] = useState<GeofenceZone | null>(null);
 
-  const [adminToken, setAdminToken] = useState<string | null>(null);
-  const [adminMode, setAdminMode] = useState<'unclaimed' | 'claimed' | 'env'>('unclaimed');
-  const isAdminAuthenticated = Boolean(adminToken);
+  const logout = useLogout();
 
   const presenceRef = useRef<Map<string, ZonePresenceState>>(new Map());
 
@@ -173,22 +194,6 @@ export default function App() {
       // Ignore storage quota errors
     }
   }, [extentBookmarks]);
-
-  // Check Admin configuration status on mount
-  useEffect(() => {
-    let active = true;
-    fetch(apiUrl('/api/admin/status'))
-      .then((res) => res.json())
-      .then((data: {mode?: 'unclaimed' | 'claimed' | 'env'}) => {
-        if (active && data.mode) {
-          setAdminMode(data.mode);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
 
   // Sync Tailwind dark class on <html>
   useEffect(() => {
@@ -205,9 +210,7 @@ export default function App() {
     let active = true;
     const loadWind = async () => {
       try {
-        const res = await fetch(apiUrl('/api/weather/thailand-wind'));
-        if (!res.ok) return;
-        const data = (await res.json()) as WindGridPayload;
+        const data = (await call(api.GET('/api/v1/weather/wind'))) as WindGridPayload;
         if (active) setWindGrid(data);
       } catch {
         // Keep existing wind grid on transient failure
@@ -226,21 +229,15 @@ export default function App() {
     let active = true;
     const loadMarineAndRadar = async () => {
       try {
-        const [marineRes, radarRes] = await Promise.all([
-          fetch(apiUrl('/api/weather/thailand-marine')),
-          fetch(apiUrl('/api/weather/thailand-radar')),
+        const [marine, radar] = await Promise.allSettled([
+          call(api.GET('/api/v1/weather/marine')),
+          call(api.GET('/api/v1/weather/radar')),
         ]);
-        if (marineRes.ok) {
-          const mData = (await marineRes.json()) as {stations?: MetOceanStation[]};
-          if (active && Array.isArray(mData.stations)) {
-            setMarineStations(mData.stations);
-          }
+        if (active && marine.status === 'fulfilled') {
+          setMarineStations(marine.value.stations as MetOceanStation[]);
         }
-        if (radarRes.ok) {
-          const rData = (await radarRes.json()) as {tileUrl?: string | null};
-          if (active) {
-            setLiveRadarTileUrl(rData.tileUrl ?? null);
-          }
+        if (active && radar.status === 'fulfilled') {
+          setLiveRadarTileUrl(radar.value.tileUrl ?? null);
         }
       } catch {
         // Keep existing marine/radar state on transient failure
@@ -516,87 +513,20 @@ export default function App() {
     [gisLayers],
   );
 
-  const handleSubmitAdminPasscode = useCallback(
-    async (passcode: string, isInitialClaim: boolean) => {
-      const endpoint = isInitialClaim ? '/api/admin/claim' : '/api/admin/login';
-      const res = await fetch(apiUrl(endpoint), {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({passcode}),
-      });
-      const data = (await res.json()) as {
-        ok: boolean;
-        token?: string;
-        error?: string;
-      };
-      if (!res.ok || !data.ok || !data.token) {
-        throw new Error(data.error || 'Admin verification failed.');
-      }
-      setAdminToken(data.token);
-      if (isInitialClaim) {
-        setAdminMode('claimed');
-      }
-    },
-    [],
-  );
-
-  const handleLockAdmin = useCallback(async () => {
-    if (adminToken) {
-      fetch(apiUrl('/api/admin/logout'), {
-        method: 'POST',
-        headers: {Authorization: `Bearer ${adminToken}`},
-      }).catch(() => {});
-    }
-    setAdminToken(null);
-    setToolMode('pan');
-    setDraftGeometry(null);
-    setEditingZone(null);
-  }, [adminToken]);
-
   const handleAddArcGisLayer = useCallback(
     async (serviceUrl: string) => {
-      if (!adminToken) {
-        throw new Error('Admin authentication required.');
-      }
-      const res = await fetch(
-        apiUrl(`/api/arcgis/probe?url=${encodeURIComponent(serviceUrl)}`),
-        {
-          headers: {Authorization: `Bearer ${adminToken}`},
-        },
+      const meta = await call(
+        api.POST('/api/v1/gis/arcgis/probe', {body: {url: serviceUrl}}),
       );
-      const meta = (await res.json()) as {
-        ok: boolean;
-        error?: string;
-        serviceName?: string;
-        capabilities?: string;
-        tileInfo?: boolean;
-      };
-      if (res.status === 401) {
-        setAdminToken(null);
-        throw new Error('Admin session expired. Please unlock again.');
-      }
-      if (!res.ok || !meta.ok) {
-        throw new Error(meta.error || 'ArcGIS probe failed');
-      }
 
       const isFeatureLayer = /FeatureServer\/\d+$/i.test(serviceUrl);
       const color = LAYER_COLORS[gisLayers.length % LAYER_COLORS.length];
 
       if (isFeatureLayer) {
-        const featRes = await fetch(
-          apiUrl(`/api/arcgis/feature?url=${encodeURIComponent(serviceUrl)}`),
-          {
-            headers: {Authorization: `Bearer ${adminToken}`},
-          },
+        const featData = await call(
+          api.GET('/api/v1/gis/arcgis/feature', {params: {query: {url: serviceUrl}}}),
         );
-        const featData = (await featRes.json()) as {
-          ok: boolean;
-          error?: string;
-          geojson?: GeoJsonFeatureCollection;
-        };
-        if (!featRes.ok || !featData.ok || !featData.geojson) {
-          throw new Error(featData.error || 'FeatureServer query failed');
-        }
+        const geojson = featData.geojson as GeoJsonFeatureCollection;
         setGisLayers((prev) => [
           {
             id: `arcgis-${Date.now()}`,
@@ -606,8 +536,8 @@ export default function App() {
             opacity: 0.85,
             color,
             crsLabel: 'WGS84 (outSR=4326)',
-            featureCount: featData.geojson?.features?.length ?? 0,
-            geojson: featData.geojson,
+            featureCount: geojson.features.length,
+            geojson,
             serviceUrl,
           },
           ...prev,
@@ -635,60 +565,49 @@ export default function App() {
         ...prev,
       ]);
     },
-    [adminToken, gisLayers.length],
+    [gisLayers.length],
   );
 
+  // The API tests stored sources only (gap G5: the token never comes back to the browser), so an
+  // ad-hoc test stores a disabled source, tests it and deletes it again.
   const handleTestApiSource = useCallback(
-    async (endpointUrl: string, authToken: string, adapterType?: string) => {
-      if (!adminToken) {
-        throw new Error('Admin authentication required.');
+    async (
+      endpointUrl: string,
+      authToken: string,
+      domain: ApiAdapterDomain,
+      adapterKind?: string,
+    ): Promise<FeedResult> => {
+      const url = endpointUrl.trim();
+      if (url === DEMO_AIS_PATH || url.startsWith(`${DEMO_AIS_PATH}?`)) {
+        const demo = await call(api.GET('/api/v1/feeds/demo-ais'));
+        return {adapterType: demo.adapterType, tracks: demo.sample};
       }
-      const trimmedUrl = endpointUrl.trim();
-      const isLocalDemoAis =
-        trimmedUrl === '/api/feeds/demo-ais' ||
-        trimmedUrl.startsWith('/api/feeds/demo-ais?');
-
-      const res = isLocalDemoAis
-        ? await fetch(apiUrl('/api/feeds/demo-ais'), {
-            headers: {
-              Authorization: `Bearer ${adminToken}`,
-            },
-          })
-        : await fetch(apiUrl('/api/feeds/test'), {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${adminToken}`,
-            },
-            body: JSON.stringify({
-              adapterType: adapterType || 'custom',
-              endpointUrl: trimmedUrl,
-              authToken,
-            }),
-          });
-
-      if (res.status === 401) {
-        setAdminToken(null);
-        throw new Error('Admin session expired. Please unlock again.');
+      if (domain === 'metocean') {
+        throw new Error('Custom MetOcean endpoints are not supported yet. Use the MetOcean presets.');
       }
-
-      const json = (await res.json()) as {
-        ok?: boolean;
-        error?: string;
-        adapterType?: string;
-        count?: number;
-        tracks?: NormalizedExternalTrack[];
-        metoceanStations?: Array<Omit<MetOceanStation, 'sourceAlias'>>;
-        radarTileUrl?: string;
-        sample?: unknown;
-      };
-
-      if (!res.ok || json.ok === false) {
-        throw new Error(json.error || 'Endpoint test failed.');
+      const source = await call(
+        api.POST('/api/v1/sources', {
+          body: {
+            alias: `ui-test-${crypto.randomUUID()}`,
+            adapter_kind:
+              adapterKind === 'opensky' || adapterKind === 'adsb_v2' ? adapterKind : 'custom_json',
+            domain,
+            endpoint_url: url,
+            enabled: false,
+            priority: 0,
+            ...(authToken.trim() ? {secret: authToken.trim()} : {}),
+          },
+        }),
+      );
+      const path = {params: {path: {source_id: source.id}}};
+      try {
+        const result = await call(api.POST('/api/v1/sources/{source_id}/test', path));
+        return {adapterType: result.adapterType, tracks: result.sample};
+      } finally {
+        await api.DELETE('/api/v1/sources/{source_id}', path).catch(() => undefined);
       }
-      return json;
     },
-    [adminToken],
+    [],
   );
 
   const handleAddManagedApi = useCallback(
@@ -706,7 +625,8 @@ export default function App() {
       const result = await handleTestApiSource(
         input.endpointUrl,
         input.authToken,
-        input.adapterKind || (input.domain === 'metocean' ? 'metocean_marine' : 'custom'),
+        input.domain,
+        input.adapterKind,
       );
       const sourceId = `api-${Date.now()}`;
       const isMetocean =
@@ -766,11 +686,23 @@ export default function App() {
 
   const handleAddFreePresetToMap = useCallback(
     async (preset: FreeLiveApiPreset) => {
-      const result = await handleTestApiSource(
-        preset.endpointUrl,
-        '',
-        preset.adapterKind,
-      );
+      // MetOcean presets map to the built-in weather proxies (the source test has no MetOcean parser).
+      const result: FeedResult =
+        preset.adapterKind === 'metocean_marine'
+          ? {
+              adapterType: preset.adapterKind,
+              tracks: [],
+              metoceanStations: (await call(api.GET('/api/v1/weather/marine')))
+                .stations as MetOceanStation[],
+            }
+          : preset.adapterKind === 'weather_radar'
+            ? {
+                adapterType: preset.adapterKind,
+                tracks: [],
+                radarTileUrl:
+                  (await call(api.GET('/api/v1/weather/radar'))).tileUrl ?? undefined,
+              }
+            : await handleTestApiSource(preset.endpointUrl, '', preset.domain, preset.adapterKind);
       const isMetocean = preset.domain === 'metocean';
       const mappedTracks = isMetocean
         ? []
@@ -874,6 +806,7 @@ export default function App() {
     setExtentBookmarks(SECTOR_PRESETS);
   }, []);
 
+  const tab = allowed(activeTab) ? activeTab : 'operations';
   const runtimeConfig = useRuntimeConfig();
   const badge = profileBadge(runtimeConfig.profile);
 
@@ -896,34 +829,36 @@ export default function App() {
 
         {/* Zone 2: 4 concise single-line nav tabs */}
         <nav className="hidden md:flex items-center gap-6 text-xs font-medium">
-          {(
-            [
-              ['operations', 'Live Operations', false],
-              ['geofences', 'Geofences & Rules', true],
-              ['gis', 'GIS & Basemaps', true],
-              ['adapters', 'API Adapters', true],
-            ] as Array<[WorkspaceTab, string, boolean]>
-          ).map(([tabId, label, adminOnly]) => (
+          {TABS.filter(([tabId]) => allowed(tabId)).map(([tabId, label]) => (
             <button
               key={tabId}
               type="button"
               onClick={() => setActiveTab(tabId)}
               className={`py-3.5 border-b-2 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
-                activeTab === tabId
+                tab === tabId
                   ? 'border-sky-600 dark:border-cyan-400 text-slate-900 dark:text-slate-100'
                   : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
-              {adminOnly && !isAdminAuthenticated && (
-                <Lock className="w-3 h-3 opacity-70" />
-              )}
               <span>{label}</span>
             </button>
           ))}
         </nav>
 
         {/* Zone 3: Moon / Sun theme toggle at top-right of app */}
-        <div className="flex items-center shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="hidden md:inline text-xs text-slate-500 dark:text-slate-400 truncate max-w-[180px]">
+            {me.display_name || me.email}
+          </span>
+          <button
+            type="button"
+            onClick={() => logout.mutate()}
+            aria-label="Sign out"
+            title="Sign out"
+            className="p-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090E1A] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
           <button
             type="button"
             onClick={() => setIsDark((d) => !d)}
@@ -942,27 +877,17 @@ export default function App() {
 
       {/* Mobile Tab Switcher */}
       <div className="flex md:hidden border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] px-2 overflow-x-auto">
-        {(
-          [
-            ['operations', 'Operations', false],
-            ['geofences', 'Geofences', true],
-            ['gis', 'GIS / .shp', true],
-            ['adapters', 'APIs', true],
-          ] as Array<[WorkspaceTab, string, boolean]>
-        ).map(([tabId, label, adminOnly]) => (
+        {TABS.filter(([tabId]) => allowed(tabId)).map(([tabId, , label]) => (
           <button
             key={tabId}
             type="button"
             onClick={() => setActiveTab(tabId)}
             className={`px-3 py-2 text-xs font-medium border-b-2 inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${
-              activeTab === tabId
+              tab === tabId
                 ? 'border-sky-600 dark:border-cyan-400 text-slate-900 dark:text-slate-100'
                 : 'border-transparent text-slate-500 dark:text-slate-400'
             }`}
           >
-            {adminOnly && !isAdminAuthenticated && (
-              <Lock className="w-3 h-3 opacity-70" />
-            )}
             <span>{label}</span>
           </button>
         ))}
@@ -970,8 +895,11 @@ export default function App() {
 
       {/* Main Split Console */}
       <div className="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden">
+        {tab === 'users' ? (
+          <UsersPanel currentUserId={me.id} />
+        ) : (
         <OperationsDrawer
-          activeTab={activeTab}
+          activeTab={tab}
           assets={combinedAssets}
           alerts={alerts}
           geofences={geofences}
@@ -1035,12 +963,9 @@ export default function App() {
           onRenameExtentBookmark={handleRenameExtentBookmark}
           onDeleteExtentBookmark={handleDeleteExtentBookmark}
           onResetExtentBookmarks={handleResetExtentBookmarks}
-          isAdminAuthenticated={isAdminAuthenticated}
-          adminMode={adminMode}
-          onSubmitAdminPasscode={handleSubmitAdminPasscode}
-          onLockAdmin={handleLockAdmin}
-          onReturnToOperations={() => setActiveTab('operations')}
+          canHandleAlerts={can(me, 'alerts:handle')}
         />
+        )}
 
         <ThailandMapViewport
           assets={combinedAssets}
@@ -1093,8 +1018,7 @@ export default function App() {
           onCycleSimSpeed={() =>
             setSimSpeed((s) => (s === 1 ? 2 : s === 2 ? 5 : 1))
           }
-          isAdminAuthenticated={isAdminAuthenticated}
-          onRequireAdmin={() => setActiveTab('geofences')}
+          canEditGeofences={can(me, 'geofences:manage')}
         />
 
         {selectedAsset && (

@@ -167,7 +167,7 @@ export type BasemapId =
   | 'osm_standard'
   | 'esri_ocean';
 
-export type WorkspaceTab = 'operations' | 'geofences' | 'gis' | 'adapters';
+export type WorkspaceTab = 'operations' | 'geofences' | 'gis' | 'adapters' | 'users';
 
 export type MapToolMode = 'pan' | 'measure' | 'draw_polygon' | 'draw_circle';
 
@@ -188,20 +188,6 @@ export interface ApiAdapterProfile {
   description: string;
   mappedFields: string[];
   samplePayload: Record<string, unknown>;
-}
-
-export interface NormalizedExternalTrack {
-  id: string;
-  identifier: string;
-  callsign: string;
-  name: string;
-  lat: number;
-  lon: number;
-  speedKts: number;
-  headingDeg: number;
-  altitudeFt: number;
-  operator: string;
-  destination: string;
 }
 
 export interface MetOceanStation {

@@ -4,8 +4,8 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
-// Legacy Express API (legacy/server.ts); override with API_PROXY_TARGET.
-const apiTarget = process.env.API_PROXY_TARGET || 'http://localhost:3001';
+// FastAPI (`make dev-api`, default port 8000); override with API_PROXY_TARGET.
+const apiTarget = process.env.API_PROXY_TARGET || 'http://localhost:8000';
 
 export default defineConfig(() => {
   return {

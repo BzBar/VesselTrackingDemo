@@ -707,7 +707,7 @@ export const FREE_LIVE_API_PRESETS: FreeLiveApiPreset[] = [
     name: 'Standard AIS Demo Feed — Gulf Vessels',
     domain: 'vessel',
     adapterKind: 'ais_demo',
-    endpointUrl: '/api/feeds/demo-ais',
+    endpointUrl: '/api/v1/feeds/demo-ais',
     description:
       'Normalized standard AIS PositionReport JSON endpoint for testing live vessel ingestion.',
   },

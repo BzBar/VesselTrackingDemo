@@ -13,9 +13,6 @@ services:
       # Server cert issued by the internal CA (tls.crt + tls.key). Host setup: T-408.
       - ${TLS_CERT_DIR:?set TLS_CERT_DIR to the internal CA cert dir in infra/compose/.env}:/etc/nginx/certs:ro
 
-  api:
-    environment: *enterprise-env
-
   fastapi:
     environment: *enterprise-env
     # Placeholder (T-408): trust the internal CA for outbound calls (ArcGIS, receivers).

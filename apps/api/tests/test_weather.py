@@ -1,7 +1,8 @@
 """Weather proxies (T-107): legacy contract, fallback, Redis cache, single-flight, access.
 
 Contract cases in packages/fixtures/weather.json are legacy/server.ts output for canned upstream
-bodies (scripts/gen-weather-fixtures.ts). Real PostGIS + Redis via testcontainers. Needs Docker.
+bodies (frozen: generated before the legacy server was retired in T-110). Real PostGIS + Redis via
+testcontainers. Needs Docker.
 """
 
 import asyncio

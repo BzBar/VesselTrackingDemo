@@ -48,6 +48,7 @@ import {
   sampleWindAt,
 } from '../utils/spatialMath.ts';
 import {WindParticleCanvas} from './WindParticleCanvas.tsx';
+import {plainText} from '../utils/plainText.ts';
 
 interface ThailandMapViewportProps {
   assets: TrackAsset[];
@@ -86,8 +87,7 @@ interface ThailandMapViewportProps {
   onToggleManagedApi: (id: string) => void;
   onToggleSimRunning: () => void;
   onCycleSimSpeed: () => void;
-  isAdminAuthenticated: boolean;
-  onRequireAdmin: () => void;
+  canEditGeofences: boolean;
 }
 
 const BASEMAP_URLS: Record<Exclude<BasemapId, 'auto_theme'>, {url: string; attr: string}> = {
@@ -344,8 +344,7 @@ export function ThailandMapViewport({
   onToggleManagedApi,
   onToggleSimRunning,
   onCycleSimSpeed,
-  isAdminAuthenticated,
-  onRequireAdmin,
+  canEditGeofences,
 }: ThailandMapViewportProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -568,7 +567,7 @@ export function ThailandMapViewport({
           iconAnchor: [8, 8],
         }),
       });
-      marker.bindTooltip(`${fac.name} · ${fac.operator}`, {
+      marker.bindTooltip(plainText(`${fac.name} · ${fac.operator}`), {
         direction: 'top',
         offset: [0, -8],
       });
@@ -674,23 +673,19 @@ export function ThailandMapViewport({
             })
           : L.polygon(gf.geometry.rings, style);
 
-      layer.bindTooltip(
-        `${gf.name} (${gf.ruleType.replace('_', ' ')})`,
-        {sticky: true},
-      );
+      layer.bindTooltip(plainText(`${gf.name} (${gf.ruleType.replace('_', ' ')})`), {
+        sticky: true,
+      });
       layer.on('click', (e) => {
         if (toolMode === 'pan') {
           L.DomEvent.stopPropagation(e);
-          if (!isAdminAuthenticated) {
-            onRequireAdmin();
-            return;
-          }
+          if (!canEditGeofences) return;
           onSelectGeofence(gf.id);
         }
       });
       layer.addTo(group);
     }
-  }, [geofences, toolMode, isAdminAuthenticated, onRequireAdmin, onSelectGeofence]);
+  }, [geofences, toolMode, canEditGeofences, onSelectGeofence]);
 
   // Render Weather Radar Tile Overlays + MetOcean Station Markers
   useEffect(() => {
@@ -1030,10 +1025,7 @@ export function ThailandMapViewport({
 
   // Clear temporary tool vertices when returning to pan
   const selectTool = (mode: MapToolMode) => {
-    if ((mode === 'draw_polygon' || mode === 'draw_circle') && !isAdminAuthenticated) {
-      onRequireAdmin();
-      return;
-    }
+    if ((mode === 'draw_polygon' || mode === 'draw_circle') && !canEditGeofences) return;
     setMeasurePts([]);
     setMeasurePositionPt(null);
     setDrawPolyPts([]);
@@ -1600,9 +1592,9 @@ export function ThailandMapViewport({
             type="button"
             onClick={() => selectTool('draw_polygon')}
             title={
-              isAdminAuthenticated
+              canEditGeofences
                 ? 'Draw Polygon Geofence'
-                : 'Admin login required to draw geofences'
+                : 'Your role cannot draw geofences'
             }
             className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 ${
               toolMode === 'draw_polygon'
@@ -1610,7 +1602,7 @@ export function ThailandMapViewport({
                 : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >
-            {isAdminAuthenticated ? (
+            {canEditGeofences ? (
               <Pentagon className="w-3.5 h-3.5 shrink-0" />
             ) : (
               <Lock className="w-3 h-3 opacity-70 shrink-0" />
@@ -1621,9 +1613,9 @@ export function ThailandMapViewport({
             type="button"
             onClick={() => selectTool('draw_circle')}
             title={
-              isAdminAuthenticated
+              canEditGeofences
                 ? 'Draw Circle Geofence'
-                : 'Admin login required to draw geofences'
+                : 'Your role cannot draw geofences'
             }
             className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 ${
               toolMode === 'draw_circle'
@@ -1631,7 +1623,7 @@ export function ThailandMapViewport({
                 : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >
-            {isAdminAuthenticated ? (
+            {canEditGeofences ? (
               <Circle className="w-3.5 h-3.5 shrink-0" />
             ) : (
               <Lock className="w-3 h-3 opacity-70 shrink-0" />

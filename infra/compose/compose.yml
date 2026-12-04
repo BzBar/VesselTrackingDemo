@@ -2,7 +2,7 @@
 # merges compose.dev.yml, `make up-enterprise` merges compose.enterprise.yml (TLS certs come from there).
 # Only the proxy publishes a port; everything else stays on the internal compose network.
 
-x-app-env: &app-env # SPEC §6.5, shared by api and worker
+x-app-env: &app-env # SPEC §6.5, shared by fastapi and worker
   APP_PROFILE: ${APP_PROFILE:-development}
   # Runtime role (migration 0002): DML only, INSERT/SELECT on audit_log, no DDL. `make up` generates the password.
   DATABASE_URL: postgresql+asyncpg://vtc_app:${VTC_APP_DB_PASSWORD:?set VTC_APP_DB_PASSWORD in infra/compose/.env}@postgres:5432/${POSTGRES_DB:-vtc}
@@ -42,8 +42,6 @@ services:
     depends_on:
       web:
         condition: service_healthy
-      api:
-        condition: service_healthy
       fastapi:
         condition: service_healthy
     healthcheck:
@@ -63,33 +61,7 @@ services:
       timeout: 3s
       retries: 3
 
-  # Legacy Express API: still serves /api/* until its routes move to FastAPI (/api/v1/).
-  api:
-    build:
-      context: ../..
-      dockerfile: infra/docker/legacy-api.Dockerfile
-    restart: unless-stopped
-    environment:
-      <<: *app-env
-      PORT: '8000'
-      ADMIN_PASSCODE: ${ADMIN_PASSCODE:-}
-      ADMIN_SESSION_SECRET: ${ADMIN_SESSION_SECRET:-}
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    healthcheck:
-      test:
-        - CMD
-        - node
-        - -e
-        - "fetch('http://127.0.0.1:8000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
-      interval: 30s
-      timeout: 3s
-      retries: 3
-
-  # FastAPI (T-101). The proxy sends only /api/v1/, /healthz and /readyz here.
+  # FastAPI (T-101). The proxy sends only /api/v1/, /healthz, /readyz and /ws here.
   fastapi:
     build:
       context: ../..
@@ -101,7 +73,7 @@ services:
     # the container before it serves. The owner URL is unset before uvicorn: the app only gets vtc_app.
     # Access lines come from the app's structlog JSON log (with request id), not uvicorn.
     # Trust X-Forwarded-* from any peer: only the proxy can reach this port (`fastapi` network, no
-    # published port); web, legacy api and worker cannot reach it to forge forwarded headers.
+    # published port); web and worker cannot reach it to forge forwarded headers.
     networks: [fastapi, data]
     command:
       - sh

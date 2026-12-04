@@ -8,16 +8,18 @@ A console for tracking vessels (AIS) and helicopters (ADS-B) around the Gulf of 
 
 ## Run locally
 
-**Prerequisites:** Node.js ≥ 22.18 and pnpm (bundled with Node through corepack: `corepack pnpm ...`).
+**Prerequisites:** Node.js ≥ 22.18 and pnpm (bundled with Node through corepack: `corepack pnpm ...`), plus the
+FastAPI prerequisites below (PostgreSQL and Redis, e.g. from `make up`).
 
 ```bash
-make setup             # or: corepack pnpm install
-cp .env.example .env   # set ADMIN_PASSCODE and ADMIN_SESSION_SECRET
-make dev               # web http://localhost:5173, legacy API http://localhost:3001
+make setup             # uv sync + pnpm install
+make dev               # FastAPI with reload on :8000 (env vars below) + web http://localhost:5173
 ```
 
-The web app (`apps/web`) is a standalone Vite SPA. The legacy Express server (`legacy/server.ts`) is API-only.
-In dev, Vite proxies `/api` and `/ws` to `API_PROXY_TARGET` (default `http://localhost:3001`).
+The web app (`apps/web`) is a standalone Vite SPA; everyone signs in first (accounts: `vtc-admin create-admin`,
+then the Users tab). In dev, Vite proxies `/api` and `/ws` to `API_PROXY_TARGET` (default `http://localhost:8000`).
+Its typed API client is generated from the FastAPI OpenAPI: run `make gen-client` after changing a route or
+schema (CI fails when `apps/web/src/api/schema.d.ts` is stale).
 
 ### FastAPI service (`apps/api`)
 
@@ -71,6 +73,10 @@ per feed at a time); any upstream failure returns the legacy `fallback-*` payloa
 (5.5), `WEATHER_LAT_MAX` (15.5), `WEATHER_LON_MIN` (96.5), `WEATHER_LON_MAX` (105.5), `WEATHER_GRID_COLS` /
 `WEATHER_GRID_ROWS` (7, max 20). The dev stack defaults `EGRESS_ALLOWLIST` to the three weather hosts.
 
+`GET /api/v1/auth/me` also returns `permissions` (effective, from the SPEC §5.7 matrix); the web hides tabs and
+actions with it, the API still checks every call. Demo AIS feed (T-110): `GET /api/v1/feeds/demo-ais` (map view)
+serves three fixed Gulf vessels when `FEATURE_SIMULATOR` is on (dev stack), 404 otherwise; T-202 replaces it.
+
 Audit (T-105): every login, logout and user change writes one `audit_log` row in the same transaction (the
 change fails if the row cannot be written); any other mutating `/api/v1` request by a signed-in user gets a
 generic row (method, route template, status). Rows hold the actor's user id only, a redacted before/after diff
@@ -84,7 +90,6 @@ password removed, disabled, sessions ended); audit rows stay. Not allowed on you
 
 ```bash
 make build             # static files in apps/web/dist/
-pnpm start             # legacy API only, on $PORT (default 3001)
 ```
 
 Serve `apps/web/dist/` from any static host. Set `VITE_API_BASE_URL` at build time when the API is on another origin
@@ -95,7 +100,7 @@ Serve `apps/web/dist/` from any static host. Set `VITE_API_BASE_URL` at build ti
 **Prerequisites:** Docker with Compose v2, `make`, `openssl`.
 
 ```bash
-cp infra/compose/.env.example infra/compose/.env   # set POSTGRES_PASSWORD, SESSION_SECRET, SECRETS_KEY (and ADMIN_*);
+cp infra/compose/.env.example infra/compose/.env   # set POSTGRES_PASSWORD, SESSION_SECRET, SECRETS_KEY;
                        # make up generates VTC_APP_DB_PASSWORD (runtime DB role) if empty
 make certs             # self-signed dev cert in infra/compose/certs/ (not committed)
 make up                # build + start; then open https://localhost:8443
@@ -103,8 +108,8 @@ make ps                # health of every service
 make logs              # follow logs; `make down` stops (volumes are kept)
 ```
 
-The proxy (Nginx) terminates TLS and routes `/` to `web`; `/api/v1/`, `/healthz` and `/readyz` to `fastapi`;
-other `/api/*` paths and `/ws` to `api` (the legacy Express server).
+The proxy (Nginx) terminates TLS and routes `/` to `web`; `/api/v1/`, `/healthz`, `/readyz` and `/ws` to
+`fastapi`; any other `/api/*` path is 404 (the legacy Express server is retired).
 Clients outside `ALLOWED_CIDRS` get 403; Host names outside `ALLOWED_HOSTS` are dropped. The `worker` service is opt-in
 (`docker compose ... --profile worker up`) until T-201.
 
@@ -117,10 +122,8 @@ http://127.0.0.1:8025). `make up-enterprise` runs `compose.yml` + `compose.enter
 
 | Script | What it does |
 |---|---|
-| `pnpm dev` | `make dev`: legacy API (tsx watch) + Vite dev server |
-| `pnpm dev:api` | Legacy API only, with reload |
+| `pnpm dev` | `make dev`: FastAPI (reload) + Vite dev server |
 | `make dev-api` | FastAPI service with reload (env vars above) |
 | `pnpm build` | Build the web app into `apps/web/dist/` |
-| `pnpm start` | Run the legacy API (`node legacy/server.ts`) |
 | `pnpm preview` | Serve `apps/web/dist/` with the `/api` proxy |
 | `pnpm lint` | Type-check root and `apps/web` with `tsc --noEmit` |

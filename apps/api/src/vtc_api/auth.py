@@ -181,6 +181,10 @@ class Me(BaseModel):
     roles: list[str]
 
 
+class MeOut(Me):
+    permissions: list[str]  # effective, from rbac.ROLE_PERMISSIONS: the UI never copies the matrix
+
+
 class CurrentUser(Me):
     session_id: str
 
@@ -345,6 +349,9 @@ async def logout(
 
 
 @router.get("/me")
-async def me(response: Response, user: Annotated[CurrentUser, Depends(current_user)]) -> Me:
+async def me(response: Response, user: Annotated[CurrentUser, Depends(current_user)]) -> MeOut:
+    from vtc_api.rbac import permissions_of  # rbac imports this module
+
     response.headers["Cache-Control"] = "no-store"
-    return Me.model_validate(user.model_dump(exclude={"session_id"}))
+    permissions = sorted(p.value for p in permissions_of(user.roles))
+    return MeOut(**user.model_dump(exclude={"session_id"}), permissions=permissions)

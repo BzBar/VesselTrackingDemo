@@ -123,6 +123,8 @@ async def test_login_sets_session_and_me_returns_user(c: httpx.AsyncClient, emai
     body = me.json()
     assert (body["email"], body["display_name"], body["roles"]) == (email, "Ops", ["system_admin"])
     assert uuid.UUID(body["id"])
+    # Effective permissions come from the server matrix, so the UI need not copy it.
+    assert body["permissions"] == sorted(p.value for p in rbac.Permission)
 
 
 async def test_login_updates_last_login_at(c: httpx.AsyncClient, email: str, pg_url: str) -> None:

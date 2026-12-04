@@ -22,7 +22,7 @@ export async function loadRuntimeConfig(fetchFn: typeof fetch = fetch): Promise<
       ? {profile: body.profile, features: body.features ?? {}, version: body.version ?? null}
       : FALLBACK;
   } catch {
-    return FALLBACK; // legacy-only dev: /api/v1 is not served
+    return FALLBACK; // API down: no badge rather than a guess
   }
 }
 

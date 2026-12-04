@@ -28,6 +28,7 @@ from vtc_api import (
     auth,
     basemaps,
     bookmarks,
+    feeds,
     geofences,
     gis,
     layers,
@@ -43,7 +44,7 @@ from vtc_api.settings import Settings
 
 Probe = Callable[[], Awaitable[None]]
 
-MAX_BODY_BYTES = 2 * 1024 * 1024  # matches the legacy express.json limit and the proxy
+MAX_BODY_BYTES = 2 * 1024 * 1024  # matches the proxy client_max_body_size
 TOO_LARGE = "Request body too large"
 PROBE_TIMEOUT_S = 2.0
 REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,128}")
@@ -79,6 +80,7 @@ api_v1.include_router(geofences.router)
 api_v1.include_router(bookmarks.router)
 api_v1.include_router(layers.router)
 api_v1.include_router(basemaps.router)
+api_v1.include_router(feeds.router)
 
 
 def configure_logging() -> None:
