@@ -21,8 +21,8 @@ import {
 } from './test/fakeApi.ts';
 
 // Leaflet needs a real canvas/layout; the map is not under test here.
-vi.mock('./components/ThailandMapViewport.tsx', () => ({
-  ThailandMapViewport: () => <div data-testid="map" />,
+vi.mock('./map/MapViewport.tsx', () => ({
+  MapViewport: () => <div data-testid="map" />,
 }));
 
 const UNAUTHENTICATED: Reply = { status: 401, body: { error: { message: 'Not authenticated' } } };

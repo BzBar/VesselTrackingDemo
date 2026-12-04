@@ -6,7 +6,7 @@ import { OperationsDrawerContainer } from './features/layout/OperationsDrawerCon
 import { resetClientState } from './features/layout/session.ts';
 import { useActiveTab } from './features/layout/tabs.ts';
 import { TopBar } from './features/layout/TopBar.tsx';
-import { MapContainer } from './features/map/MapContainer.tsx';
+import { MapViewport } from './map/MapViewport.tsx';
 import { InspectorContainer } from './features/tracks/InspectorContainer.tsx';
 import { useSimulation } from './features/tracks/simulation.ts';
 
@@ -28,7 +28,7 @@ export default function App({ me }: { me: Me }) {
         ) : (
           <OperationsDrawerContainer tab={tab} canHandleAlerts={can(me, 'alerts:handle')} />
         )}
-        <MapContainer canEditGeofences={can(me, 'geofences:manage')} />
+        <MapViewport canEditGeofences={can(me, 'geofences:manage')} />
         <InspectorContainer />
       </div>
 

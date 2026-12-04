@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { getLiveAsset, useTracks } from '../../stores/tracks.ts';
+import { getLiveAsset, trackStore, useTracks } from '../../stores/tracks.ts';
 import type { ManagedApiSource, TrackAsset } from '../../types/tracking.ts';
 import { useSources } from '../sources/store.ts';
 
@@ -12,8 +12,18 @@ function useCombined(simAssets: TrackAsset[]): TrackAsset[] {
   return useMemo(() => [...simAssets, ...externalAssets(managedApis)], [simAssets, managedApis]);
 }
 
-// Live positions: re-renders on every tick. For the map only.
-export const useLiveAssets = () => useCombined(useTracks((s) => s.assets));
+// Live positions outside React: calls `fn` now and on every tick or feed change. For map layers.
+export function subscribeLiveAssets(fn: (assets: TrackAsset[]) => void): () => void {
+  const run = () =>
+    fn([...trackStore.getState().assets, ...externalAssets(useSources.getState().managedApis)]);
+  const offTracks = trackStore.subscribe((s, prev) => s.assets !== prev.assets && run());
+  const offSources = useSources.subscribe((s, prev) => s.managedApis !== prev.managedApis && run());
+  run();
+  return () => {
+    offTracks();
+    offSources();
+  };
+}
 
 // Asset list without live positions: stable across ticks. For drawers, lists and pickers.
 export const useRoster = () => useCombined(useTracks((s) => s.roster));

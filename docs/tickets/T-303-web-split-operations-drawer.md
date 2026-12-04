@@ -22,6 +22,7 @@ See [SPEC.md](../../SPEC.md).
 
 ## Scope
 **In**
+- **Carried over:** follow mode re-renders the drawer via `liveMapView` (T-301 Low) — only the bookmark section should subscribe; drawer draw buttons must go through `selectTool`/`canEditGeofences` (T-302 Low)
 - `features/operations`, `features/geofences`, `features/gis`, `features/sources`
 - CRUD wired to the API with optimistic updates and error states
 - Bookmarks from the API (one-time import of existing localStorage bookmarks)
