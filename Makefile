@@ -2,10 +2,10 @@
 export PATH := $(HOME)/.local/bin:$(PATH)
 PNPM := corepack pnpm
 
-.PHONY: help setup dev build lint typecheck test fmt fixtures certs up down logs ps
+.PHONY: help setup dev dev-api build lint typecheck test fmt fixtures certs up down logs ps
 
 help: ## List targets
-	@grep -E '^[a-z]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
 
 setup: ## Install all Python and Node dependencies
 	uv sync --all-packages --locked
@@ -13,6 +13,9 @@ setup: ## Install all Python and Node dependencies
 
 dev: ## Run legacy API (:3001) and web dev server (:5173, proxies /api) together
 	@trap 'kill 0' EXIT; $(PNPM) exec tsx watch legacy/server.ts & $(PNPM) --filter @vtc/web dev
+
+dev-api: ## Run the FastAPI service with reload (needs the env vars listed in README)
+	uv run uvicorn vtc_api.main:app --reload --port $${API_PORT:-8000}
 
 build: ## Build the web app into apps/web/dist
 	$(PNPM) --filter @vtc/web build
@@ -28,8 +31,10 @@ typecheck: ## mypy --strict and tsc --noEmit
 	$(PNPM) exec tsc --noEmit
 	$(PNPM) exec tsc -p apps/web --noEmit
 
-test: ## pytest (vtc_domain coverage >= 90%) and vitest
-	uv run pytest --cov=vtc_domain --cov-report=term-missing --cov-fail-under=90
+test: ## pytest (coverage: vtc_domain >= 90%, vtc_api >= 70%) and vitest
+	uv run pytest --cov=vtc_domain --cov=vtc_api --cov-report=term-missing
+	uv run coverage report --include='*/vtc_domain/*' --fail-under=90 --format=total
+	uv run coverage report --include='*/vtc_api/*' --fail-under=70 --format=total
 	$(PNPM) --filter @vtc/web test
 
 fixtures: ## Regenerate packages/fixtures/*.json from the TS originals

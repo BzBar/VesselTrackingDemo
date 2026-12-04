@@ -18,6 +18,7 @@ Replace the shared passcode with per-user login, ready to plug in OIDC later.
 - `server.ts` admin flow: `/api/admin/claim` (G1), HMAC token (G2), in-memory revocation and rate limit (G7)
 - `src/components/AdminGatePanel.tsx`
 - SPEC §5.7
+- **Must fix first (from T-101 audit):** client IP for rate limits/lockout/audit must not be spoofable: nginx fastapi location `proxy_set_header X-Forwarded-For $remote_addr;` and put proxy↔fastapi on their own network.
 
 See [SPEC.md](../../SPEC.md).
 

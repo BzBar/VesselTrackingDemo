@@ -1,0 +1,220 @@
+"""FastAPI app factory (SPEC §5.3): health probes, JSON logs, HTTP hardening, uniform errors."""
+
+import asyncio
+import re
+import time
+import uuid
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from contextlib import asynccontextmanager
+from http import HTTPStatus
+
+import structlog
+from fastapi import APIRouter, FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from redis.asyncio import Redis
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine
+from starlette.datastructures import Headers, MutableHeaders
+from starlette.exceptions import HTTPException
+from starlette.middleware.cors import CORSMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from vtc_api.settings import Settings
+
+Probe = Callable[[], Awaitable[None]]
+
+MAX_BODY_BYTES = 2 * 1024 * 1024  # matches the legacy express.json limit and the proxy
+TOO_LARGE = "Request body too large"
+PROBE_TIMEOUT_S = 2.0
+REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,128}")
+DOCS_PATH = "/api/docs"
+API_CSP = "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+# Swagger UI (dev/test only) loads its bundle from jsdelivr and boots with an inline script.
+DOCS_CSP = (
+    "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+    "style-src 'self' https://cdn.jsdelivr.net; img-src 'self' data: https://fastapi.tiangolo.com; "
+    "frame-ancestors 'none'"
+)
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+}
+HSTS = "max-age=63072000; includeSubDomains"
+# Stable codes where HTTPStatus phrases differ across Python versions (413) or say too little.
+ERROR_CODES = {413: "payload_too_large", 422: "validation_error", 500: "internal_error"}
+
+log = structlog.get_logger("vtc_api")
+api_v1 = APIRouter(prefix="/api/v1")
+
+
+def configure_logging() -> None:
+    structlog.configure(
+        processors=[
+            structlog.contextvars.merge_contextvars,
+            structlog.processors.add_log_level,
+            structlog.processors.TimeStamper(fmt="iso", utc=True),
+            structlog.processors.format_exc_info,
+            structlog.processors.JSONRenderer(),
+        ],
+        logger_factory=structlog.PrintLoggerFactory(),
+        cache_logger_on_first_use=True,
+    )
+
+
+def error_response(
+    status: int, message: str, headers: Mapping[str, str] | None = None
+) -> JSONResponse:
+    code = ERROR_CODES.get(status) or HTTPStatus(status).phrase.lower().replace(" ", "_")
+    request_id = structlog.contextvars.get_contextvars().get("request_id")
+    body = {"error": {"code": code, "message": message, "request_id": request_id}}
+    return JSONResponse(body, status_code=status, headers=headers)
+
+
+class HardeningMiddleware:
+    """Request id + access log, body size limit, security headers, 500 without stack traces."""
+
+    def __init__(self, app: ASGIApp, hsts: bool) -> None:
+        self.app = app
+        self.headers = SECURITY_HEADERS | ({"Strict-Transport-Security": HSTS} if hsts else {})
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        headers = Headers(scope=scope)
+        incoming = headers.get("x-request-id", "")
+        request_id = incoming if REQUEST_ID.fullmatch(incoming) else uuid.uuid4().hex
+        structlog.contextvars.clear_contextvars()
+        structlog.contextvars.bind_contextvars(request_id=request_id)
+        csp = DOCS_CSP if scope["path"] == DOCS_PATH else API_CSP
+        status = 500
+        started = False
+        received = 0
+
+        async def send_hardened(message: Message) -> None:
+            nonlocal status, started
+            if message["type"] == "http.response.start":
+                started, status = True, message["status"]
+                out = MutableHeaders(scope=message)
+                out["X-Request-ID"] = request_id
+                out["Content-Security-Policy"] = csp
+                for name, value in self.headers.items():
+                    out[name] = value
+            await send(message)
+
+        async def limited_receive() -> Message:
+            nonlocal received
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > MAX_BODY_BYTES:  # chunked bodies have no Content-Length
+                    raise HTTPException(413, TOO_LARGE)
+            return message
+
+        start = time.perf_counter()
+        try:
+            length = headers.get("content-length", "")
+            if length.isdigit() and int(length) > MAX_BODY_BYTES:
+                await error_response(413, TOO_LARGE)(scope, receive, send_hardened)
+            else:
+                await self.app(scope, limited_receive, send_hardened)
+        except Exception:
+            log.exception("unhandled_error")
+            if started:
+                raise
+            await error_response(500, "Internal server error")(scope, receive, send_hardened)
+        finally:
+            log.info(
+                "request",
+                method=scope["method"],
+                path=scope["path"],
+                status=status,
+                duration_ms=round((time.perf_counter() - start) * 1000, 1),
+            )
+
+
+def _dependency_probes(settings: Settings) -> tuple[dict[str, Probe], list[Probe]]:
+    engine = create_async_engine(settings.database_url.get_secret_value(), pool_pre_ping=True)
+    redis = Redis.from_url(settings.redis_url.get_secret_value())
+
+    async def postgres() -> None:
+        async with engine.connect() as conn:
+            await conn.execute(text("SELECT 1"))
+
+    async def redis_ping() -> None:
+        await redis.ping()
+
+    return {"postgres": postgres, "redis": redis_ping}, [engine.dispose, redis.aclose]
+
+
+def create_app(settings: Settings, probes: Mapping[str, Probe] | None = None) -> FastAPI:
+    """Build the API. `probes` overrides the PostgreSQL/Redis readiness checks (tests)."""
+    configure_logging()
+    closers: list[Probe] = []
+    if probes is None:
+        probes, closers = _dependency_probes(settings)
+    checks_to_run = probes
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        yield
+        for close in closers:
+            await close()
+
+    docs = settings.app_profile != "production"
+    app = FastAPI(
+        title="VTC API",
+        docs_url=DOCS_PATH if docs else None,
+        openapi_url="/api/openapi.json" if docs else None,
+        redoc_url=None,
+        lifespan=lifespan,
+    )
+
+    @app.exception_handler(HTTPException)
+    async def http_error(_: Request, exc: HTTPException) -> JSONResponse:
+        return error_response(exc.status_code, str(exc.detail), headers=exc.headers)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
+        message = "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors())
+        return error_response(422, message)
+
+    @app.get("/healthz", include_in_schema=False)
+    async def healthz() -> dict[str, str]:
+        return {"status": "ok"}
+
+    async def check(name: str, probe: Probe) -> str:
+        try:
+            async with asyncio.timeout(PROBE_TIMEOUT_S):
+                await probe()
+        except Exception:
+            log.warning("readiness_probe_failed", dependency=name, exc_info=True)
+            return "down"
+        return "ok"
+
+    @app.get("/readyz", include_in_schema=False)
+    async def readyz() -> JSONResponse:
+        names = list(checks_to_run)
+        results = await asyncio.gather(*(check(n, checks_to_run[n]) for n in names))
+        checks = dict(zip(names, results, strict=True))
+        ready = all(r == "ok" for r in results)
+        body = {"status": "ok" if ready else "unavailable", "checks": checks}
+        return JSONResponse(body, status_code=200 if ready else 503)
+
+    app.include_router(api_v1)
+    # Added last = outermost: hardening wraps host/CORS rejections too.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.allowed_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+        allow_headers=["Content-Type", "Authorization", "X-Request-ID"],
+        expose_headers=["X-Request-ID"],
+    )
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
+    app.add_middleware(HardeningMiddleware, hsts=settings.app_profile != "development")
+    return app

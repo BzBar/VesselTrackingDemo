@@ -19,6 +19,22 @@ make dev               # web http://localhost:5173, legacy API http://localhost:
 The web app (`apps/web`) is a standalone Vite SPA. The legacy Express server (`legacy/server.ts`) is API-only.
 In dev, Vite proxies `/api` and `/ws` to `API_PROXY_TARGET` (default `http://localhost:3001`).
 
+### FastAPI service (`apps/api`)
+
+Needs Python 3.12+ and [uv](https://docs.astral.sh/uv/). The app refuses to start until these are set:
+
+```bash
+export SESSION_SECRET=$(openssl rand -hex 32)
+export SECRETS_KEY=$(uv run python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')
+export DATABASE_URL=postgresql+asyncpg://vtc:PASSWORD@localhost:5432/vtc
+export REDIS_URL=redis://localhost:6379/0
+export ALLOWED_ORIGINS=http://localhost:5173 ALLOWED_HOSTS=localhost,127.0.0.1
+make dev-api           # uvicorn with reload on :${API_PORT:-8000}; docs at http://localhost:8000/api/docs
+```
+
+`/healthz` is liveness; `/readyz` checks PostgreSQL and Redis (503 names the one that is down).
+`APP_PROFILE` (`development` | `enterprise_test` | `production`) adds HSTS outside development and hides the docs in production.
+
 ## Production build
 
 ```bash
@@ -34,16 +50,16 @@ Serve `apps/web/dist/` from any static host. Set `VITE_API_BASE_URL` at build ti
 **Prerequisites:** Docker with Compose v2, `make`, `openssl`.
 
 ```bash
-cp infra/compose/.env.example infra/compose/.env   # set POSTGRES_PASSWORD (and ADMIN_* for the legacy API)
+cp infra/compose/.env.example infra/compose/.env   # set POSTGRES_PASSWORD, SESSION_SECRET, SECRETS_KEY (and ADMIN_*)
 make certs             # self-signed dev cert in infra/compose/certs/ (not committed)
 make up                # build + start; then open https://localhost:8443
 make ps                # health of every service
 make logs              # follow logs; `make down` stops (volumes are kept)
 ```
 
-The proxy (Nginx) terminates TLS and routes `/` to `web`, `/api` and `/ws` to `api`.
-Clients outside `ALLOWED_CIDRS` get 403; Host names outside `ALLOWED_HOSTS` are dropped.
-`api` runs the legacy Express server until T-101. The `worker` service is opt-in
+The proxy (Nginx) terminates TLS and routes `/` to `web`; `/api/v1/`, `/healthz` and `/readyz` to `fastapi`;
+other `/api/*` paths and `/ws` to `api` (the legacy Express server).
+Clients outside `ALLOWED_CIDRS` get 403; Host names outside `ALLOWED_HOSTS` are dropped. The `worker` service is opt-in
 (`docker compose ... --profile worker up`) until T-201.
 
 ## Scripts
@@ -52,6 +68,7 @@ Clients outside `ALLOWED_CIDRS` get 403; Host names outside `ALLOWED_HOSTS` are 
 |---|---|
 | `pnpm dev` | `make dev`: legacy API (tsx watch) + Vite dev server |
 | `pnpm dev:api` | Legacy API only, with reload |
+| `make dev-api` | FastAPI service with reload (env vars above) |
 | `pnpm build` | Build the web app into `apps/web/dist/` |
 | `pnpm start` | Run the legacy API (`node legacy/server.ts`) |
 | `pnpm preview` | Serve `apps/web/dist/` with the `/api` proxy |

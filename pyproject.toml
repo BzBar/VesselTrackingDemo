@@ -6,8 +6,10 @@ members = ["apps/api", "apps/worker", "packages/vtc_domain"]
 
 [dependency-groups]
 dev = [
+    "httpx>=0.29.0",
     "mypy>=1.13",
     "pytest>=8.3",
+    "pytest-asyncio>=1.5.0",
     "pytest-cov>=7.1.0",
     "ruff>=0.8",
 ]
@@ -27,3 +29,5 @@ files = ["apps/api", "apps/worker", "packages/vtc_domain"]
 
 [tool.pytest.ini_options]
 testpaths = ["apps/api/tests", "apps/worker/tests", "packages/vtc_domain/tests", "infra/tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
