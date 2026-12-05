@@ -39,6 +39,7 @@ See [SPEC.md](../../SPEC.md).
 ## Notes
 - Verified live with `make up-obs`: all scrape targets up; dashboard panels return data; Loki logs and Tempo traces from api and worker; proxy returns 404 for `/metrics`. Alert check used an unreachable receiver source (`SourceStopped`, `AdapterRestarting`, `UpstreamErrors` fired). A simulator that delivered and then stopped is covered only by the promtool unit test.
 - Audit fix (Medium): traced outbound calls drop the URL query from span attributes and send no trace headers to external feeds (no cross-process propagation). Verified by test, not live.
+- Regression fix (after commit `e32d678`): the empty `CompositePropagator` made `extract()` return None, so with tracing on (`make up-obs`) every traced API request returned 500 (login broken). Replaced with `_NoPropagation` (returns the current context). Test covers an inbound traced request; verified live: login 200, traces in Tempo, no client-supplied trace ids.
 
 ## Open audit findings (Low, not fixed)
 - Loki runs on the image's default config with no retention → logs grow until the disk fills; mount a config with `retention_period` + compactor.

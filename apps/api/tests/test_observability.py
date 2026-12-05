@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+from typing import Any
 
 import httpx
 import pytest
@@ -83,14 +84,53 @@ print(json.dumps({"attrs": attrs, "sent": sent}, default=str))
 """
 
 
-def test_traced_fetch_keeps_query_and_trace_context_private() -> None:
+def _run_traced(script: str) -> dict[str, Any]:
     env = {k: v for k, v in os.environ.items() if not k.startswith("OTEL_")}
     env |= {"OTEL_EXPORTER_OTLP_ENDPOINT": "http://127.0.0.1:9", "OTEL_EXPORTER_OTLP_TIMEOUT": "1"}
+    env["PYTHONPATH"] = os.pathsep.join([os.path.dirname(__file__), env.get("PYTHONPATH", "")])
     run = subprocess.run(
-        [sys.executable, "-c", TRACED_FETCH], env=env, capture_output=True, text=True, timeout=60
+        [sys.executable, "-c", script], env=env, capture_output=True, text=True, timeout=60
     )
     assert run.returncode == 0, run.stderr
-    out = json.loads(run.stdout.strip().splitlines()[-1])
+    out: dict[str, Any] = json.loads(run.stdout.strip().splitlines()[-1])
+    return out
+
+
+TRACED_REQUEST = """
+import asyncio, json, httpx
+from api_settings import make_settings
+from opentelemetry import trace
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from vtc_api.app import create_app
+
+app = create_app(make_settings(), probes={})  # tracing on: OTEL_EXPORTER_OTLP_ENDPOINT is set
+spans = InMemorySpanExporter()
+trace.get_tracer_provider().add_span_processor(SimpleSpanProcessor(spans))
+incoming = "0af7651916cd43dd8448eb211c80319c"
+
+async def main():
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://vtc.test") as c:
+        tp = f"00-{incoming}-b7ad6b7169203331-01"
+        r = await c.get("/api/v1/auth/me", headers={"traceparent": tp})
+    return r.status_code
+
+status = asyncio.run(main())
+ids = [format(s.context.trace_id, "032x") for s in spans.get_finished_spans()]
+print(json.dumps({"status": status, "ids": ids, "incoming": incoming}))
+"""
+
+
+def test_traced_inbound_request_works_and_ignores_client_trace_id() -> None:
+    out = _run_traced(TRACED_REQUEST)
+    assert out["status"] == 401  # reaches the route (not signed in), not a 500
+    assert out["ids"], "the inbound request is still traced"
+    assert out["incoming"] not in out["ids"]  # clients cannot steer our trace ids
+
+
+def test_traced_fetch_keeps_query_and_trace_context_private() -> None:
+    out = _run_traced(TRACED_FETCH)
     client = [a for a in out["attrs"] if "url.full" in a or "http.url" in a]
     assert client, out["attrs"]  # the outbound call is still traced
     assert "s3cr3t-key" not in json.dumps(out["attrs"])

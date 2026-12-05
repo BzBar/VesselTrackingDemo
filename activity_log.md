@@ -75,6 +75,7 @@ Quality gate at the last commit: `make lint typecheck test` is green.
 | 8 | Alerts: resolved alerts are purged after 1 year. Open and acknowledged alerts are kept until resolved | T-102, T-105; daily job in T-201 |
 | 9 | Model choice: sub-agents run on Opus to speed up the work (overrides the Sonnet default) | this session |
 | 10 | Loiter/speed alerts: one alert per stay in the zone (ack silences the rest of the stay); entry/exit and breach alerts re-alert after an ack | T-208 Notes |
+| 11 | UI is acceptable as-is for now; modernise the UI in a later pass, after the remaining enterprise tickets | user, 2026-12-05 |
 
 ## 4. Follow-ups carried into later tickets
 
@@ -165,17 +166,18 @@ Suggestion: schedule one "hardening sweep" ticket before Core done (T-308) to cl
 ## 7. Not yet verified
 
 - **CI on GitHub:** pushed to a private repo; the first Actions runs have not been checked yet (no `gh` CLI here).
-- **Visual check of the UI:** the browser view (`make dev`, then http://localhost:5173) has not been checked.
+- **Visual check of the UI:** done by the user on 2026-12-05 via `make up-obs` (https://localhost:8443): acceptable for now. A UI modernisation pass is planned later.
 - **Enterprise overlay:** the enterprise compose overlay has not been run on a real host (T-408).
 - **Load:** no load test with 100 concurrent users yet (T-405).
 - **Receivers (T-204):** tested with recorded samples and a local replay server only; no real AIS/ADS-B receiver yet (SPEC §9.3 Q2).
-- **Tracing redaction (T-402 fix):** verified by test, not re-run live against the collector.
+- **Tracing (T-402):** a regression in the audit fix made every API request return 500 when tracing was on (`make up-obs`); fixed and verified live (login works, traces reach Tempo).
 - **CI e2e job:** never run on GitHub yet; < 10 min target unconfirmed.
 - **Canvas fps on the MD laptop:** row in `docs/perf/T-305-canvas.md` still empty.
 
 ## 8. Next steps
 
-1. **User checks:** browser walkthrough per role (enable the simulator source first); check the GitHub Actions run (incl. the new `e2e` job); measure the canvas bench on the MD laptop.
+1. **User checks:** check the GitHub Actions run (incl. the `e2e` job); measure the canvas bench on the MD laptop. The first browser look is done.
 2. **Optional hardening sweep** before Enterprise: close the Low findings above (one ticket).
 3. **Enterprise track (remaining):** T-404 runbooks and T-405 load test can start now. Waiting on the user: T-408/T-407 (on-prem host, DNS/CA, VPN subnet, registry), T-205 (commercial provider + API key), T-401 (Entra ID tenant), T-403 (notification channels). T-406 security review last.
-4. **Try the observability stack:** `make up-obs`, Grafana on http://127.0.0.1:3000 (user `admin`), password in `infra/compose/.env`.
+4. **UI modernisation (later):** a separate pass, to be planned as a ticket.
+5. **Try the observability stack:** `make up-obs`, Grafana on http://127.0.0.1:3000 (user `admin`), password in `infra/compose/.env`.
