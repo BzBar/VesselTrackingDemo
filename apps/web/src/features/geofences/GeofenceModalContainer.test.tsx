@@ -56,4 +56,29 @@ describe('GeofenceModalContainer', () => {
     expect(body).toMatchObject({ geometry: { kind: 'circle', radiusNm: 5 }, source: 'drawn' });
     expect(body).not.toHaveProperty('id');
   });
+
+  it('is a keyboard dialog: focus inside, Tab wraps, Escape closes and returns focus', async () => {
+    fakeApi({ 'GET /api/v1/geofences': { body: { items: [], total: 0, limit: 200, offset: 0 } } });
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    opener.focus();
+    geometryDrawn({ kind: 'circle', center: [9, 101], radiusNm: 5 });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <GeofenceModalContainer />
+      </QueryClientProvider>,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Configure New Geofence Rule' });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    const save = screen.getByRole('button', { name: 'Save Rule' });
+    save.focus();
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(save);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(useUi.getState().draftGeometry).toBeNull());
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
 });

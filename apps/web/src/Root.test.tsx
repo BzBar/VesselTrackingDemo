@@ -10,6 +10,7 @@ import { addManagedSource, useSources } from './features/sources/store.ts';
 import { selectAsset, useSelection } from './stores/selection.ts';
 import { setActiveTab, useUi } from './stores/ui.ts';
 import type { ManagedApiSource } from './types/tracking.ts';
+import i18n from './i18n/index.ts';
 import { Root } from './Root.tsx';
 import {
   alertOut,
@@ -45,11 +46,13 @@ function renderRoot() {
   );
 }
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
   vi.unstubAllGlobals();
   clearCookies();
   queryClient.clear();
+  localStorage.clear();
+  await i18n.changeLanguage('en');
 });
 
 async function signIn(email: string, password: string) {
@@ -190,5 +193,42 @@ describe('Root', () => {
     fireEvent.click((await screen.findAllByText('Users'))[0]);
     expect(await screen.findByRole('button', { name: /sign in/i })).toBeTruthy();
     expect(screen.queryByTestId('map')).toBeNull();
+  });
+
+  describe('language (FR-11)', () => {
+    it("applies the signed-in user's saved language", async () => {
+      fakeApi(signedIn({ ...VIEWER, locale: 'th' }));
+      renderRoot();
+      expect(await screen.findByRole('button', { name: 'ปฏิบัติการสด' })).toBeTruthy();
+      expect(document.documentElement.lang).toBe('th');
+    });
+
+    it('saves a switch to the account with the CSRF header', async () => {
+      document.cookie = 'vtc_csrf=tok; path=/';
+      const calls = fakeApi({
+        ...signedIn(VIEWER),
+        'PATCH /api/v1/auth/me/preferences': { body: { locale: 'th' } },
+      });
+      renderRoot();
+      fireEvent.change(await screen.findByRole('combobox', { name: 'Language' }), {
+        target: { value: 'th' },
+      });
+      expect(await screen.findByRole('button', { name: 'ปฏิบัติการสด' })).toBeTruthy();
+      await waitFor(() => expect(calls.some((r) => r.method === 'PATCH')).toBe(true));
+      const patch = calls.find((r) => r.method === 'PATCH')!;
+      expect(patch.headers.get('X-CSRF-Token')).toBe('tok');
+      expect(await patch.json()).toEqual({ locale: 'th' });
+      expect(localStorage.getItem('vtc.locale')).toBe('th');
+    });
+
+    it('switches on the login page without calling the API', async () => {
+      const calls = fakeApi(SIGNED_OUT);
+      renderRoot();
+      fireEvent.change(await screen.findByRole('combobox', { name: 'Language' }), {
+        target: { value: 'th' },
+      });
+      expect(await screen.findByRole('button', { name: 'เข้าสู่ระบบ' })).toBeTruthy();
+      expect(calls.map((r) => r.method)).toEqual(['GET']);
+    });
   });
 });

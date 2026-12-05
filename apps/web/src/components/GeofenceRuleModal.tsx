@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { useDialog } from './useDialog.ts';
 import type {
   AlertSeverity,
   AssetType,
@@ -42,6 +44,14 @@ const ALL_GROUPS: FleetGroup[] = [
 ];
 
 const ZONE_COLORS = ['#EF4444', '#06B6D4', '#F59E0B', '#8B5CF6', '#10B981'];
+const RULE_TYPES: GeofenceRuleType[] = [
+  'exclusion_breach',
+  'entry_exit',
+  'speed_limit',
+  'loiter_limit',
+];
+const TARGET_MODES: GeofenceTargetMode[] = ['all', 'by_group', 'by_type', 'by_asset_list'];
+const LABEL = 'block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1';
 
 export function GeofenceRuleModal({
   initialGeometry,
@@ -52,9 +62,12 @@ export function GeofenceRuleModal({
   saving = false,
   error = null,
 }: GeofenceRuleModalProps) {
-  const [name, setName] = useState(initialZone?.name ?? 'Custom Thailand Zone');
+  const { t } = useTranslation('ops');
+  const id = useId();
+  const dialog = useDialog(onCancel);
+  const [name, setName] = useState(initialZone?.name ?? t('rule.defaultName'));
   const [description, setDescription] = useState(
-    initialZone?.description ?? 'Spatial monitoring rule inside Thailand EEZ',
+    initialZone?.description ?? t('rule.defaultDescription'),
   );
   const [ruleType, setRuleType] = useState<GeofenceRuleType>(
     initialZone?.ruleType ?? 'exclusion_breach',
@@ -93,7 +106,7 @@ export function GeofenceRuleModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmedName = name.trim() || 'Unnamed Geofence';
+    const trimmedName = name.trim() || t('rule.unnamed');
     onSave({
       id: initialZone?.id ?? `gf-${Date.now()}`,
       name: trimmedName,
@@ -113,24 +126,35 @@ export function GeofenceRuleModal({
 
   return (
     <div className="fixed inset-0 z-[1000] bg-slate-950/60 flex items-center justify-center p-4">
-      <div className="w-full max-w-lg rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] shadow-xl overflow-hidden">
+      <div
+        ref={dialog}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={`${id}-title`}
+        className="w-full max-w-lg rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] shadow-xl overflow-hidden"
+      >
         <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div>
-            <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 font-[var(--font-display)]">
-              {initialZone ? 'Edit Geofence Rule' : 'Configure New Geofence Rule'}
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <h2
+              id={`${id}-title`}
+              className="text-base font-semibold text-slate-900 dark:text-slate-100 font-[var(--font-display)]"
+            >
+              {initialZone ? t('rule.editTitle') : t('rule.newTitle')}
+            </h2>
+            <p className="text-xs text-slate-600 dark:text-slate-400">
               {initialGeometry.kind === 'circle'
-                ? `Circle zone (${initialGeometry.radiusNm.toFixed(1)} NM radius)`
-                : `Polygon zone (${(initialGeometry.rings[0]?.length ?? 1) - 1} vertices)`}
+                ? t('rule.circleZone', { radius: initialGeometry.radiusNm.toFixed(1) })
+                : t('rule.polygonZone', { count: (initialGeometry.rings[0]?.length ?? 1) - 1 })}
             </p>
           </div>
           <button
             type="button"
             onClick={onCancel}
-            className="p-1.5 rounded text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+            aria-label={t('close')}
+            title={t('close')}
+            className="p-1.5 rounded text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
-            <X className="w-4 h-4" />
+            <X aria-hidden className="w-4 h-4" />
           </button>
         </div>
 
@@ -140,10 +164,11 @@ export function GeofenceRuleModal({
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Zone Name
+              <label htmlFor={`${id}-name`} className={LABEL}>
+                {t('rule.name')}
               </label>
               <input
+                id={`${id}-name`}
                 type="text"
                 required
                 value={name}
@@ -153,44 +178,48 @@ export function GeofenceRuleModal({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Alert Severity
+              <label htmlFor={`${id}-severity`} className={LABEL}>
+                {t('rule.severity')}
               </label>
               <select
+                id={`${id}-severity`}
                 value={severity}
                 onChange={(e) => setSeverity(e.target.value as AlertSeverity)}
                 className="w-full px-3 py-2 text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#090E1A] text-slate-900 dark:text-slate-100"
               >
-                <option value="critical">Critical</option>
-                <option value="warning">Warning</option>
-                <option value="info">Informational</option>
+                <option value="critical">{t('severity.critical')}</option>
+                <option value="warning">{t('severity.warning')}</option>
+                <option value="info">{t('severity.info')}</option>
               </select>
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Spatial Trigger
+              <label htmlFor={`${id}-trigger`} className={LABEL}>
+                {t('rule.trigger')}
               </label>
               <select
+                id={`${id}-trigger`}
                 value={ruleType}
                 onChange={(e) => setRuleType(e.target.value as GeofenceRuleType)}
                 className="w-full px-3 py-2 text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#090E1A] text-slate-900 dark:text-slate-100"
               >
-                <option value="exclusion_breach">Exclusion Zone Breach</option>
-                <option value="entry_exit">Zone Entry &amp; Exit</option>
-                <option value="speed_limit">Speed Limit Exceeded</option>
-                <option value="loiter_limit">Loitering Duration Limit</option>
+                {RULE_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {t(`ruleType.${type}`)}
+                  </option>
+                ))}
               </select>
             </div>
 
             {ruleType === 'speed_limit' && (
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Max Speed (knots)
+                <label htmlFor={`${id}-speed`} className={LABEL}>
+                  {t('rule.maxSpeed')}
                 </label>
                 <input
+                  id={`${id}-speed`}
                   type="number"
                   min={1}
                   max={180}
@@ -204,10 +233,11 @@ export function GeofenceRuleModal({
 
             {ruleType === 'loiter_limit' && (
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Max Dwell (minutes)
+                <label htmlFor={`${id}-dwell`} className={LABEL}>
+                  {t('rule.maxDwell')}
                 </label>
                 <input
+                  id={`${id}-dwell`}
                   type="number"
                   min={0.1}
                   max={240}
@@ -221,21 +251,22 @@ export function GeofenceRuleModal({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-              Target Filter Mode
-            </label>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 bg-slate-100 dark:bg-[#090E1A] rounded-md border border-slate-200 dark:border-slate-800">
-              {(
-                [
-                  ['all', 'All Assets'],
-                  ['by_group', 'Fleet Group'],
-                  ['by_type', 'Asset Type'],
-                  ['by_asset_list', 'Asset List'],
-                ] as Array<[GeofenceTargetMode, string]>
-              ).map(([mode, label]) => (
+            <div
+              id={`${id}-mode`}
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+            >
+              {t('rule.targetMode')}
+            </div>
+            <div
+              role="group"
+              aria-labelledby={`${id}-mode`}
+              className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 bg-slate-100 dark:bg-[#090E1A] rounded-md border border-slate-200 dark:border-slate-800"
+            >
+              {TARGET_MODES.map((mode) => (
                 <button
                   key={mode}
                   type="button"
+                  aria-pressed={targetMode === mode}
                   onClick={() => handleModeChange(mode)}
                   className={`px-2 py-1.5 text-xs font-medium rounded transition-colors ${
                     targetMode === mode
@@ -243,7 +274,7 @@ export function GeofenceRuleModal({
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                   }`}
                 >
-                  {label}
+                  {t(`targetMode.${mode}`)}
                 </button>
               ))}
             </div>
@@ -268,18 +299,18 @@ export function GeofenceRuleModal({
                 ))}
 
               {targetMode === 'by_type' &&
-                ALL_TYPES.map((t) => (
+                ALL_TYPES.map((type) => (
                   <label
-                    key={t}
+                    key={type}
                     className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200 cursor-pointer"
                   >
                     <input
                       type="checkbox"
-                      checked={targetValues.includes(t)}
-                      onChange={() => toggleTargetValue(t)}
+                      checked={targetValues.includes(type)}
+                      onChange={() => toggleTargetValue(type)}
                       className="rounded border-slate-300 dark:border-slate-700"
                     />
-                    <span className="font-mono">{t}</span>
+                    <span className="font-mono">{type}</span>
                   </label>
                 ))}
 
@@ -298,7 +329,9 @@ export function GeofenceRuleModal({
                       />
                       <span>{asset.name}</span>
                     </span>
-                    <span className="font-mono text-[11px] text-slate-500">{asset.callsign}</span>
+                    <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400">
+                      {asset.callsign}
+                    </span>
                   </label>
                 ))}
             </div>
@@ -306,10 +339,11 @@ export function GeofenceRuleModal({
 
           <div className="flex items-center justify-between gap-4">
             <div className="flex-1">
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Rule Description
+              <label htmlFor={`${id}-description`} className={LABEL}>
+                {t('rule.description')}
               </label>
               <input
+                id={`${id}-description`}
                 type="text"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
@@ -317,14 +351,20 @@ export function GeofenceRuleModal({
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Overlay Color
-              </label>
-              <div className="flex items-center gap-1.5 py-1">
+              <div id={`${id}-color`} className={LABEL}>
+                {t('rule.color')}
+              </div>
+              <div
+                role="group"
+                aria-labelledby={`${id}-color`}
+                className="flex items-center gap-1.5 py-1"
+              >
                 {ZONE_COLORS.map((c) => (
                   <button
                     key={c}
                     type="button"
+                    aria-label={c}
+                    aria-pressed={color === c}
                     onClick={() => setColor(c)}
                     style={{ backgroundColor: c }}
                     className={`w-5 h-5 rounded-full transition-transform ${
@@ -352,14 +392,14 @@ export function GeofenceRuleModal({
               onClick={onCancel}
               className="px-4 py-2 text-xs font-medium rounded-md border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
             >
-              Cancel
+              {t('cancel')}
             </button>
             <button
               type="submit"
               disabled={saving}
               className="px-4 py-2 text-xs font-medium rounded-md bg-sky-600 dark:bg-cyan-500 text-white dark:text-slate-950 hover:bg-sky-700 dark:hover:bg-cyan-400"
             >
-              {saving ? 'Saving...' : 'Save Rule'}
+              {saving ? t('saving') : t('rule.save')}
             </button>
           </div>
         </form>

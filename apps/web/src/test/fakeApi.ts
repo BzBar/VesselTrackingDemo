@@ -34,6 +34,7 @@ export const ME = {
   id: '00000000-0000-0000-0000-000000000001',
   email: 'ops@vtc.test',
   display_name: 'Ops',
+  locale: null,
 };
 export const VIEWER = {
   ...ME,

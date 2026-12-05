@@ -1,5 +1,6 @@
 import type L from 'leaflet';
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useWindGrid } from '../../features/weather/api.ts';
 import { useLayers } from '../../stores/layers.ts';
 import type { CoordFormat } from '../../types/tracking.ts';
@@ -15,6 +16,7 @@ const SEP = (
 // Bottom-left strip: cursor position and wind under the cursor. Owns the mousemove state,
 // so moving the mouse re-renders only this strip.
 export function StatusBar({ coordFormat }: { coordFormat: CoordFormat }) {
+  const { t } = useTranslation('map');
   const map = useMap();
   const windGrid = useWindGrid();
   const { wind, windAltitude } = useLayers((s) => s.weather);
@@ -37,19 +39,25 @@ export function StatusBar({ coordFormat }: { coordFormat: CoordFormat }) {
       </span>
       {SEP}
       <span className="font-mono tabular-nums text-slate-700 dark:text-slate-200">
-        Wind {windAltitude}:{' '}
-        {cursorWind
-          ? `${cursorWind.speedKts.toFixed(1)} kts @ ${String(cursorWind.dirDeg).padStart(3, '0')}°`
-          : '--'}
+        {t('status.wind', {
+          altitude: windAltitude,
+          value: cursorWind
+            ? `${cursorWind.speedKts.toFixed(1)} kts @ ${String(cursorWind.dirDeg).padStart(3, '0')}°`
+            : '--',
+        })}
       </span>
       {SEP}
-      <span className="text-slate-500 dark:text-slate-400">
-        {windGrid?.source === 'open-meteo-live' ? 'Open-Meteo Live' : 'Monsoon Model'}
+      <span className="text-slate-600 dark:text-slate-400">
+        {windGrid?.source === 'open-meteo-live' ? t('status.live') : t('status.model')}
       </span>
       {wind && (
         <>
           {SEP}
-          <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-300">
+          <div
+            aria-label={t('status.legend')}
+            role="img"
+            className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-300"
+          >
             <span className="inline-block w-2.5 h-1.5 rounded-xs bg-sky-400" />
             <span>&lt;8</span>
             <span className="inline-block w-2.5 h-1.5 rounded-xs bg-emerald-400 ml-1" />
@@ -57,7 +65,7 @@ export function StatusBar({ coordFormat }: { coordFormat: CoordFormat }) {
             <span className="inline-block w-2.5 h-1.5 rounded-xs bg-amber-400 ml-1" />
             <span>14–20</span>
             <span className="inline-block w-2.5 h-1.5 rounded-xs bg-rose-400 ml-1" />
-            <span>20+ kt</span>
+            <span>{t('status.legendTop')}</span>
           </div>
         </>
       )}

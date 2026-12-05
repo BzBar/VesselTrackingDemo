@@ -3,6 +3,7 @@ import L from 'leaflet';
 import { useEffect, useMemo, useState } from 'react';
 import { alertsQuery } from '../../features/alerts/api.ts';
 import { sourceInfo, subscribeLiveAssets } from '../../features/tracks/assets.ts';
+import i18n, { formatNumber, formatTime } from '../../i18n/index.ts';
 import { selectAsset, useSelection } from '../../stores/selection.ts';
 import { useUi } from '../../stores/ui.ts';
 import type { TrackAsset } from '../../types/tracking.ts';
@@ -14,6 +15,7 @@ import { buildHitGrid, drawTracks, hitTest } from './trackCanvas.ts';
 
 // Popup built with textContent: names and destinations come from external feeds.
 function buildAssetPopup(asset: TrackAsset): HTMLElement {
+  const t = i18n.getFixedT(null, 'map');
   const isHeli = asset.domain === 'helicopter';
   const root = document.createElement('div');
   root.className = 'min-w-[210px] space-y-1.5 text-xs';
@@ -26,10 +28,10 @@ function buildAssetPopup(asset: TrackAsset): HTMLElement {
   const sub = document.createElement('div');
   sub.className = 'text-[11px] opacity-75';
   sub.textContent = [
-    isHeli ? 'Helicopter' : 'Vessel',
+    isHeli ? t('inspector.helicopter') : t('inspector.vessel'),
     asset.assetType,
     asset.fleetGroup,
-    asset.stale ? 'STALE' : null,
+    asset.stale ? t('inspector.stale') : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -39,14 +41,19 @@ function buildAssetPopup(asset: TrackAsset): HTMLElement {
 
   root.appendChild(
     popupRows([
-      ['Speed', `${asset.speedKts.toFixed(1)} kts`],
-      ['Heading', `${String(Math.round(asset.headingDeg)).padStart(3, '0')}°T`],
-      isHeli ? ['Altitude', `${asset.altitudeFt.toLocaleString()} ft`] : ['MMSI', asset.identifier],
-      ['Destination', asset.destination],
-      ['Status', asset.navStatus],
-      ['Position', formatCoordinate(asset.lat, asset.lon, 'dd')],
-      ['Last report', asset.ts ? new Date(asset.ts).toLocaleTimeString() : '—'],
-      ['Source', source.attribution ? `${source.label} (${source.attribution})` : source.label],
+      [t('popup.speed'), `${asset.speedKts.toFixed(1)} kts`],
+      [t('popup.heading'), `${String(Math.round(asset.headingDeg)).padStart(3, '0')}°T`],
+      isHeli
+        ? [t('popup.altitude'), `${formatNumber(asset.altitudeFt)} ft`]
+        : ['MMSI', asset.identifier],
+      [t('inspector.destination'), asset.destination],
+      [t('inspector.status'), asset.navStatus],
+      [t('popup.position'), formatCoordinate(asset.lat, asset.lon, 'dd')],
+      [t('inspector.lastReport'), asset.ts ? formatTime(asset.ts) : '—'],
+      [
+        t('popup.source'),
+        source.attribution ? `${source.label} (${source.attribution})` : source.label,
+      ],
     ]),
   );
   return root;

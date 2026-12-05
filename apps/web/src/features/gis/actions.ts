@@ -11,6 +11,7 @@ import {
   convertShapefilePolygonsToGeofences,
   parseShapefileUpload,
 } from '../../utils/shapefileParser.ts';
+import i18n from '../../i18n/index.ts';
 import { getGeometryCenter } from '../../utils/spatialMath.ts';
 import { createGeofence, GEOFENCES_KEY } from '../geofences/api.ts';
 import { sessionGuard } from '../layout/session.ts';
@@ -180,7 +181,7 @@ export async function addArcGisLayer(serviceUrl: string): Promise<string | null>
       current,
     );
     return saved && truncated
-      ? `Stored the first ${geojson.features.length} features only: the service has more.`
+      ? i18n.t('admin:arcgis.truncated', { count: geojson.features.length })
       : null;
   }
 

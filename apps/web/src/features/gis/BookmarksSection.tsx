@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Bookmark, Check, Crosshair, Edit3, Plus, RotateCcw, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { readableError } from '../../api/client.ts';
 import { focusLocation, useMapStore } from '../../stores/map.ts';
 import { Notice } from '../layout/Notice.tsx';
@@ -14,16 +15,22 @@ import {
 
 // The only drawer element that subscribes to the live map view: follow mode moves it per tick.
 function CurrentView() {
+  const { t } = useTranslation('admin');
   const v = useMapStore((s) => s.liveMapView);
   return (
-    <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
-      Current View: {v.lat.toFixed(4)}°, {v.lon.toFixed(4)}° · Z{v.zoom.toFixed(1)}
+    <div className="text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-400">
+      {t('bookmarks.currentView', {
+        lat: v.lat.toFixed(4),
+        lon: v.lon.toFixed(4),
+        zoom: v.zoom.toFixed(1),
+      })}
     </div>
   );
 }
 
 // Personal + shared bookmarks from the API. Shared ones need bookmarks:shared to change.
 export function BookmarksSection({ canShare }: { canShare: boolean }) {
+  const { t } = useTranslation('admin');
   const query = useQuery(bookmarksQuery);
   const extentBookmarks = query.data ?? [];
   const create = useCreateBookmark();
@@ -40,14 +47,14 @@ export function BookmarksSection({ canShare }: { canShare: boolean }) {
 
   const restoreDefaults = () =>
     restore.mutate(extentBookmarks, {
-      onSuccess: () => setExtentFeedback('Restored default Thailand sector extents.'),
+      onSuccess: () => setExtentFeedback(t('bookmarks.restored')),
     });
 
   return (
     <div className="p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100 font-[var(--font-display)]">
-          Predefined Extent Bookmarks ({extentBookmarks.length})
+          {t('bookmarks.title', { count: extentBookmarks.length })}
         </h3>
         <button
           type="button"
@@ -56,10 +63,10 @@ export function BookmarksSection({ canShare }: { canShare: boolean }) {
             setEditingExtentId(null);
             restoreDefaults();
           }}
-          className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-cyan-400 transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 dark:text-slate-400 hover:text-sky-600 dark:hover:text-cyan-400 transition-colors whitespace-nowrap shrink-0"
         >
-          <RotateCcw className="w-3 h-3" />
-          Restore Defaults
+          <RotateCcw aria-hidden className="w-3 h-3" />
+          {t('bookmarks.restore')}
         </button>
       </div>
 
@@ -79,7 +86,7 @@ export function BookmarksSection({ canShare }: { canShare: boolean }) {
               zoom: Math.round(zoom),
               shared: canShare && shareNew,
             },
-            { onSuccess: () => setExtentFeedback(`Saved "${clean}" from current map view.`) },
+            { onSuccess: () => setExtentFeedback(t('bookmarks.saved', { label: clean })) },
           );
           setNewExtentLabel('');
         }}
@@ -89,16 +96,17 @@ export function BookmarksSection({ canShare }: { canShare: boolean }) {
           type="text"
           value={newExtentLabel}
           onChange={(e) => setNewExtentLabel(e.target.value)}
-          placeholder="Extent name (e.g. Bongkot Rig)"
-          className="flex-1 min-w-0 px-2.5 py-1.5 text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#090E1A] text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
+          aria-label={t('bookmarks.name')}
+          placeholder={t('bookmarks.namePlaceholder')}
+          className="flex-1 min-w-0 px-2.5 py-1.5 text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#090E1A] text-slate-900 dark:text-slate-100 placeholder:text-slate-500"
         />
         <button
           type="submit"
           disabled={!newExtentLabel.trim()}
           className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md bg-sky-600 dark:bg-cyan-500 text-white dark:text-slate-950 hover:bg-sky-700 dark:hover:bg-cyan-400 disabled:opacity-45 transition-colors whitespace-nowrap shrink-0"
         >
-          <Plus className="w-3.5 h-3.5" />
-          Save View
+          <Plus aria-hidden className="w-3.5 h-3.5" />
+          {t('bookmarks.saveView')}
         </button>
       </form>
       {canShare && (
@@ -108,39 +116,39 @@ export function BookmarksSection({ canShare }: { canShare: boolean }) {
             checked={shareNew}
             onChange={(e) => setShareNew(e.target.checked)}
           />
-          <span>Share with the whole organisation</span>
+          <span>{t('bookmarks.share')}</span>
         </label>
       )}
       <Notice notice={error ? { type: 'err', msg: readableError(error) } : null} />
 
       {extentFeedback && (
-        <div className="px-2.5 py-1.5 rounded text-[11px] bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 flex items-center justify-between gap-2">
+        <div
+          role="status"
+          className="px-2.5 py-1.5 rounded text-[11px] bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 flex items-center justify-between gap-2"
+        >
           <span>{extentFeedback}</span>
           <button
             type="button"
             onClick={() => setExtentFeedback(null)}
             className="text-emerald-700 dark:text-emerald-300 hover:opacity-75"
-            aria-label="Dismiss bookmark notice"
+            aria-label={t('bookmarks.dismiss')}
           >
-            <X className="w-3 h-3" />
+            <X aria-hidden className="w-3 h-3" />
           </button>
         </div>
       )}
 
       {extentBookmarks.length === 0 ? (
         <div className="p-3 rounded-md border border-dashed border-slate-300 dark:border-slate-700 text-center space-y-2">
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
-            No predefined extents saved. Pan the map and save the current view above, or restore
-            defaults.
-          </p>
+          <p className="text-[11px] text-slate-600 dark:text-slate-400">{t('bookmarks.empty')}</p>
           <button
             type="button"
             disabled={restore.isPending}
             onClick={restoreDefaults}
             className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
-            <RotateCcw className="w-3 h-3" />
-            Restore Default Extents
+            <RotateCcw aria-hidden className="w-3 h-3" />
+            {t('bookmarks.restoreExtents')}
           </button>
         </div>
       ) : (
@@ -157,7 +165,10 @@ export function BookmarksSection({ canShare }: { canShare: boolean }) {
                       if (!clean) return;
                       rename.mutate(
                         { ...ext, label: clean },
-                        { onSuccess: () => setExtentFeedback(`Renamed extent to "${clean}".`) },
+                        {
+                          onSuccess: () =>
+                            setExtentFeedback(t('bookmarks.renamed', { label: clean })),
+                        },
                       );
                       setEditingExtentId(null);
                     }}
@@ -166,6 +177,7 @@ export function BookmarksSection({ canShare }: { canShare: boolean }) {
                     <input
                       type="text"
                       autoFocus
+                      aria-label={t('bookmarks.name')}
                       value={editingExtentLabel}
                       onChange={(e) => setEditingExtentLabel(e.target.value)}
                       onKeyDown={(e) => {
@@ -178,40 +190,45 @@ export function BookmarksSection({ canShare }: { canShare: boolean }) {
                     <button
                       type="submit"
                       disabled={!editingExtentLabel.trim()}
-                      title="Save name"
+                      title={t('bookmarks.saveName')}
+                      aria-label={t('bookmarks.saveName')}
                       className="p-1 rounded bg-sky-600 dark:bg-cyan-500 text-white dark:text-slate-950 disabled:opacity-45"
                     >
-                      <Check className="w-3.5 h-3.5" />
+                      <Check aria-hidden className="w-3.5 h-3.5" />
                     </button>
                     <button
                       type="button"
                       onClick={() => setEditingExtentId(null)}
-                      title="Cancel rename"
+                      title={t('bookmarks.cancelRename')}
+                      aria-label={t('bookmarks.cancelRename')}
                       className="p-1 rounded border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300"
                     >
-                      <X className="w-3.5 h-3.5" />
+                      <X aria-hidden className="w-3.5 h-3.5" />
                     </button>
                   </form>
                 ) : (
                   <>
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <Bookmark className="w-3.5 h-3.5 text-sky-600 dark:text-cyan-400 shrink-0" />
+                        <Bookmark
+                          aria-hidden
+                          className="w-3.5 h-3.5 text-sky-600 dark:text-cyan-400 shrink-0"
+                        />
                         <span className="text-xs font-medium text-slate-900 dark:text-slate-100 truncate">
                           {ext.label}
                         </span>
                         {ext.shared && (
-                          <span className="text-[10px] text-slate-500 dark:text-slate-400 shrink-0">
-                            Shared
+                          <span className="text-[10px] text-slate-600 dark:text-slate-400 shrink-0">
+                            {t('bookmarks.shared')}
                           </span>
                         )}
                       </div>
-                      <span className="text-[10px] font-mono tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
+                      <span className="text-[10px] font-mono tabular-nums text-slate-600 dark:text-slate-400 shrink-0">
                         Z{ext.zoom}
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                      <span className="text-[10px] font-mono tabular-nums text-slate-600 dark:text-slate-400">
                         {ext.center[0].toFixed(4)}°, {ext.center[1].toFixed(4)}°
                       </span>
                       <div className="flex items-center gap-2.5">
@@ -220,8 +237,8 @@ export function BookmarksSection({ canShare }: { canShare: boolean }) {
                           onClick={() => focusLocation(ext.center[0], ext.center[1], ext.zoom)}
                           className="inline-flex items-center gap-1 text-[11px] font-medium text-sky-600 dark:text-cyan-400 hover:underline"
                         >
-                          <Crosshair className="w-3 h-3" />
-                          Focus
+                          <Crosshair aria-hidden className="w-3 h-3" />
+                          {t('bookmarks.focus')}
                         </button>
                         {(canShare || !ext.shared) && (
                           <>
@@ -233,8 +250,8 @@ export function BookmarksSection({ canShare }: { canShare: boolean }) {
                               }}
                               className="inline-flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
                             >
-                              <Edit3 className="w-3 h-3" />
-                              Rename
+                              <Edit3 aria-hidden className="w-3 h-3" />
+                              {t('bookmarks.rename')}
                             </button>
                             <button
                               type="button"
@@ -246,8 +263,8 @@ export function BookmarksSection({ canShare }: { canShare: boolean }) {
                               }}
                               className="inline-flex items-center gap-1 text-[11px] text-rose-600 dark:text-rose-400 hover:underline"
                             >
-                              <Trash2 className="w-3 h-3" />
-                              Delete
+                              <Trash2 aria-hidden className="w-3 h-3" />
+                              {t('bookmarks.delete')}
                             </button>
                           </>
                         )}

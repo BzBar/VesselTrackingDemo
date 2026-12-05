@@ -1,34 +1,35 @@
 import { useQuery } from '@tanstack/react-query';
 import { Check, CheckCheck, ChevronDown, ChevronRight, Crosshair } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { readableError } from '../../api/client.ts';
+import { formatTime } from '../../i18n/index.ts';
 import { focusLocation } from '../../stores/map.ts';
 import { selectAsset } from '../../stores/selection.ts';
 import { useTracks } from '../../stores/tracks.ts';
 import { alertsQuery, useAlertAction, type Alert } from '../alerts/api.ts';
 import { SeverityTag } from '../alerts/SeverityTag.tsx';
 
-const STATUS: Record<Alert['status'], [string, string]> = {
-  open: ['Open', 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'],
-  acknowledged: [
-    'Acknowledged',
-    'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
-  ],
-  resolved: ['Resolved', 'bg-slate-200 text-slate-600 dark:bg-slate-700/60 dark:text-slate-300'],
+// Label: ops.json alertStatus.<status>.
+const STATUS: Record<Alert['status'], string> = {
+  open: 'bg-rose-100 text-rose-800 dark:bg-rose-500/15 dark:text-rose-300',
+  acknowledged: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
+  resolved: 'bg-slate-200 text-slate-700 dark:bg-slate-700/60 dark:text-slate-300',
 };
 const LINK =
-  'inline-flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white disabled:opacity-50';
+  'inline-flex items-center gap-1 text-[11px] text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white disabled:opacity-50';
 
 // Server geofence alerts (GET /alerts, live alert.* events), newest first, collapsible.
 // Acknowledge / resolve only with alerts:handle; the API checks it again.
 export function AlertFeed({ canHandleAlerts }: { canHandleAlerts: boolean }) {
+  const { t } = useTranslation('ops');
   const alerts = useQuery(alertsQuery).data ?? [];
   const roster = useTracks((s) => s.roster);
   const action = useAlertAction();
   const [alertsExpanded, setAlertsExpanded] = useState(true);
   const openCount = alerts.filter((a) => a.status === 'open').length;
   const trackName = (id: string | null) =>
-    roster.find((a) => a.id === id)?.name ?? id ?? 'Unknown track';
+    roster.find((a) => a.id === id)?.name ?? id ?? t('unknownTrack');
 
   return (
     <div
@@ -48,8 +49,12 @@ export function AlertFeed({ canHandleAlerts }: { canHandleAlerts: boolean }) {
           ) : (
             <ChevronRight className="w-3.5 h-3.5 shrink-0 text-slate-500" />
           )}
-          <span>Spatial Alert Feed ({openCount} open)</span>
+          <span>{t('alertFeed', { count: openCount })}</span>
         </button>
+        {/* Screen readers hear new open alerts; the canvas map shows them only visually. */}
+        <span role="status" className="sr-only">
+          {t('openAlerts', { count: openCount })}
+        </span>
       </div>
       {action.isError && (
         <div role="alert" className="px-3.5 py-1.5 text-[11px] text-rose-600 dark:text-rose-400">
@@ -59,27 +64,27 @@ export function AlertFeed({ canHandleAlerts }: { canHandleAlerts: boolean }) {
       {alertsExpanded && (
         <div className="flex-1 overflow-y-auto ops-scroll divide-y divide-slate-200/70 dark:divide-slate-800/70">
           {alerts.length === 0 ? (
-            <div className="p-4 text-center text-xs text-slate-500 dark:text-slate-400">
-              No spatial alerts. Breach or entry events will appear here automatically.
+            <div className="p-4 text-center text-xs text-slate-600 dark:text-slate-400">
+              {t('noAlerts')}
             </div>
           ) : (
             alerts.map((alert) => {
-              const [label, badge] = STATUS[alert.status];
+              const badge = STATUS[alert.status];
               const busy = action.isPending && action.variables?.id === alert.id;
               return (
                 <div
                   key={alert.id}
-                  className={`px-3.5 py-2.5 text-xs ${alert.status === 'open' ? '' : 'opacity-60'}`}
+                  className={`px-3.5 py-2.5 text-xs ${alert.status === 'open' ? '' : 'opacity-75'}`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="flex items-center gap-2">
                       <SeverityTag severity={alert.severity} />
                       <span className={`px-1.5 py-px rounded text-[10px] font-medium ${badge}`}>
-                        {label}
+                        {t(`alertStatus.${alert.status}`)}
                       </span>
                     </span>
-                    <span className="font-mono text-[10px] tabular-nums text-slate-500 dark:text-slate-400">
-                      {new Date(alert.opened_at).toLocaleTimeString([], {
+                    <span className="font-mono text-[10px] tabular-nums text-slate-600 dark:text-slate-400">
+                      {formatTime(alert.opened_at, {
                         hour: '2-digit',
                         minute: '2-digit',
                         second: '2-digit',
@@ -87,7 +92,7 @@ export function AlertFeed({ canHandleAlerts }: { canHandleAlerts: boolean }) {
                     </span>
                   </div>
                   <div className="mt-1 font-medium text-slate-900 dark:text-slate-100 truncate">
-                    {trackName(alert.track_id)} · {alert.geofence_name ?? 'Deleted zone'}
+                    {trackName(alert.track_id)} · {alert.geofence_name ?? t('deletedZone')}
                   </div>
                   <div className="text-[11px] text-slate-600 dark:text-slate-400">
                     {alert.reason}
@@ -101,8 +106,8 @@ export function AlertFeed({ canHandleAlerts }: { canHandleAlerts: boolean }) {
                       }}
                       className="inline-flex items-center gap-1 text-[11px] font-medium text-sky-600 dark:text-cyan-400 hover:underline"
                     >
-                      <Crosshair className="w-3 h-3" />
-                      Focus Target
+                      <Crosshair aria-hidden className="w-3 h-3" />
+                      {t('focusTarget')}
                     </button>
                     {canHandleAlerts && alert.status === 'open' && (
                       <button
@@ -111,8 +116,8 @@ export function AlertFeed({ canHandleAlerts }: { canHandleAlerts: boolean }) {
                         onClick={() => action.mutate({ id: alert.id, action: 'ack' })}
                         className={LINK}
                       >
-                        <Check className="w-3 h-3" />
-                        Acknowledge
+                        <Check aria-hidden className="w-3 h-3" />
+                        {t('acknowledge')}
                       </button>
                     )}
                     {canHandleAlerts && alert.status !== 'resolved' && (
@@ -122,8 +127,8 @@ export function AlertFeed({ canHandleAlerts }: { canHandleAlerts: boolean }) {
                         onClick={() => action.mutate({ id: alert.id, action: 'resolve' })}
                         className={LINK}
                       >
-                        <CheckCheck className="w-3 h-3" />
-                        Resolve
+                        <CheckCheck aria-hidden className="w-3 h-3" />
+                        {t('resolve')}
                       </button>
                     )}
                   </div>

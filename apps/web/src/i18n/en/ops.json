@@ -1,0 +1,87 @@
+{
+  "vessels": "Vessels",
+  "helicopters": "Helicopters",
+  "filterPlaceholder": "Filter by name, callsign, MMSI...",
+  "domainFilter": "Asset type",
+  "domain": {
+    "all": "All",
+    "vessel": "Vessels",
+    "helicopter": "Helis"
+  },
+  "groupFilter": "Filter by fleet group",
+  "allGroups": "All Fleet Groups",
+  "noMatch": "No vessels or helicopters match the active filter.",
+  "severity": {
+    "critical": "Critical",
+    "warning": "Warning",
+    "info": "Info"
+  },
+  "unknownTrack": "Unknown track",
+  "alertFeed_one": "Spatial Alert Feed ({{count}} open)",
+  "alertFeed_other": "Spatial Alert Feed ({{count}} open)",
+  "openAlerts_one": "{{count}} open alert",
+  "openAlerts_other": "{{count}} open alerts",
+  "noAlerts": "No spatial alerts. Breach or entry events will appear here automatically.",
+  "alertStatus": {
+    "open": "Open",
+    "acknowledged": "Acknowledged",
+    "resolved": "Resolved"
+  },
+  "deletedZone": "Deleted zone",
+  "focusTarget": "Focus Target",
+  "acknowledge": "Acknowledge",
+  "resolve": "Resolve",
+  "close": "Close",
+  "cancel": "Cancel",
+  "saving": "Saving...",
+  "rule": {
+    "defaultName": "Custom Thailand Zone",
+    "defaultDescription": "Spatial monitoring rule inside Thailand EEZ",
+    "unnamed": "Unnamed Geofence",
+    "editTitle": "Edit Geofence Rule",
+    "newTitle": "Configure New Geofence Rule",
+    "circleZone": "Circle zone ({{radius}} NM radius)",
+    "polygonZone_one": "Polygon zone ({{count}} vertex)",
+    "polygonZone_other": "Polygon zone ({{count}} vertices)",
+    "name": "Zone Name",
+    "severity": "Alert Severity",
+    "trigger": "Spatial Trigger",
+    "maxSpeed": "Max Speed (knots)",
+    "maxDwell": "Max Dwell (minutes)",
+    "targetMode": "Target Filter Mode",
+    "description": "Rule Description",
+    "color": "Overlay Color",
+    "save": "Save Rule"
+  },
+  "ruleType": {
+    "exclusion_breach": "Exclusion Zone Breach",
+    "entry_exit": "Zone Entry & Exit",
+    "speed_limit": "Speed Limit Exceeded",
+    "loiter_limit": "Loitering Duration Limit"
+  },
+  "targetMode": {
+    "all": "All Assets",
+    "by_group": "Fleet Group",
+    "by_type": "Asset Type",
+    "by_asset_list": "Asset List"
+  },
+  "geofences": {
+    "intro": "Define zoning alerts by fleet group, vessel/heli type, or specific asset list.",
+    "new": "New Geofence",
+    "circle": "Draw Circle",
+    "loading": "Loading geofences...",
+    "active": "Active",
+    "paused": "Paused",
+    "target": "Target: {{summary}}",
+    "limit": "Limit {{kts}} kt",
+    "dwell": "Dwell {{minutes}}m",
+    "locate": "Locate",
+    "edit": "Edit Rule",
+    "delete": "Delete"
+  },
+  "geofenceSource": {
+    "preset": "preset",
+    "drawn": "drawn",
+    "shapefile": "shapefile"
+  }
+}

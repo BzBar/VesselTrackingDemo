@@ -1,5 +1,6 @@
 import { Search, Ship } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { focusLocation } from '../../stores/map.ts';
 import { selectAsset, useSelection } from '../../stores/selection.ts';
 import type { FleetGroup } from '../../types/tracking.ts';
@@ -26,6 +27,7 @@ export function OperationsTab({
   canViewAlerts: boolean;
   canHandleAlerts: boolean;
 }) {
+  const { t } = useTranslation('ops');
   const assets = useRoster();
   const selectedAssetId = useSelection((s) => s.selectedAssetId);
   const [searchQuery, setSearchQuery] = useState('');
@@ -55,13 +57,13 @@ export function OperationsTab({
       {/* Summary KPI Row */}
       <div className="grid grid-cols-2 border-b border-slate-200 dark:border-slate-800 divide-x divide-slate-200 dark:divide-slate-800">
         <div className="px-3 py-2.5">
-          <div className="text-[11px] text-slate-500 dark:text-slate-400">Vessels</div>
+          <div className="text-[11px] text-slate-600 dark:text-slate-400">{t('vessels')}</div>
           <div className="text-lg font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">
             {vesselsCount}
           </div>
         </div>
         <div className="px-3 py-2.5">
-          <div className="text-[11px] text-slate-500 dark:text-slate-400">Helicopters</div>
+          <div className="text-[11px] text-slate-600 dark:text-slate-400">{t('helicopters')}</div>
           <div className="text-lg font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">
             {helisCount}
           </div>
@@ -71,28 +73,31 @@ export function OperationsTab({
       {/* Search & Filters */}
       <div className="p-3 border-b border-slate-200 dark:border-slate-800 space-y-2">
         <div className="relative">
-          <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search
+            aria-hidden
+            className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+          />
           <input
-            type="text"
-            placeholder="Filter by name, callsign, MMSI..."
+            type="search"
+            aria-label={t('filterPlaceholder')}
+            placeholder={t('filterPlaceholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-8 pr-3 py-1.5 text-xs rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090E1A] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-sky-500 dark:focus:ring-cyan-500"
+            className="w-full pl-8 pr-3 py-1.5 text-xs rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090E1A] text-slate-900 dark:text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-sky-500 dark:focus:ring-cyan-500"
           />
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="flex items-center bg-slate-100 dark:bg-[#090E1A] p-0.5 rounded-md border border-slate-200 dark:border-slate-800">
-            {(
-              [
-                ['all', 'All'],
-                ['vessel', 'Vessels'],
-                ['helicopter', 'Helis'],
-              ] as const
-            ).map(([val, label]) => (
+          <div
+            role="group"
+            aria-label={t('domainFilter')}
+            className="flex items-center bg-slate-100 dark:bg-[#090E1A] p-0.5 rounded-md border border-slate-200 dark:border-slate-800"
+          >
+            {(['all', 'vessel', 'helicopter'] as const).map((val) => (
               <button
                 key={val}
                 type="button"
+                aria-pressed={domainFilter === val}
                 onClick={() => setDomainFilter(val)}
                 className={`px-2 py-1 text-[11px] font-medium rounded transition-colors ${
                   domainFilter === val
@@ -100,7 +105,7 @@ export function OperationsTab({
                     : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
-                {label}
+                {t(`domain.${val}`)}
               </button>
             ))}
           </div>
@@ -108,12 +113,12 @@ export function OperationsTab({
           <select
             value={groupFilter}
             onChange={(e) => setGroupFilter(e.target.value as 'ALL' | FleetGroup)}
-            aria-label="Filter by fleet group"
+            aria-label={t('groupFilter')}
             className="flex-1 min-w-0 px-2 py-1 text-[11px] rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#090E1A] text-slate-800 dark:text-slate-200 truncate"
           >
             {FLEET_GROUPS.map((g) => (
               <option key={g} value={g}>
-                {g === 'ALL' ? 'All Fleet Groups' : g}
+                {g === 'ALL' ? t('allGroups') : g}
               </option>
             ))}
           </select>
@@ -123,8 +128,8 @@ export function OperationsTab({
       {/* Fleet Roster (Symbol + Name) */}
       <div className="flex-1 overflow-y-auto ops-scroll divide-y divide-slate-100 dark:divide-slate-800/80">
         {filteredAssets.length === 0 ? (
-          <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
-            No vessels or helicopters match the active filter.
+          <div className="p-6 text-center text-xs text-slate-600 dark:text-slate-400">
+            {t('noMatch')}
           </div>
         ) : (
           filteredAssets.map((asset) => {

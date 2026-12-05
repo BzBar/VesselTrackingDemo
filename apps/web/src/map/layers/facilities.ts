@@ -22,7 +22,8 @@ export function FacilitiesLayer() {
         iconSize: [16, 16],
         iconAnchor: [8, 8],
       });
-      L.marker([fac.lat, fac.lon], { icon })
+      // title (a DOM property, not HTML) names the keyboard-focusable marker for screen readers.
+      L.marker([fac.lat, fac.lon], { icon, title: `${fac.name} · ${fac.operator}` })
         // Names are data: render as plain text, never HTML (XSS).
         .bindTooltip(plainText(`${fac.name} · ${fac.operator}`), {
           direction: 'top',

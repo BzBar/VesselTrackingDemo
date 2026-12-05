@@ -7,6 +7,7 @@ import {
   useRadarTileUrl,
   useWindGrid,
 } from '../../features/weather/api.ts';
+import i18n from '../../i18n/index.ts';
 import { useLayers } from '../../stores/layers.ts';
 import { useUi } from '../../stores/ui.ts';
 import type { MetOceanStation } from '../../types/tracking.ts';
@@ -16,6 +17,7 @@ import { popupRows } from '../popup.ts';
 
 // Popup built with textContent: station names and aliases come from feeds.
 function metoceanPopup(station: MetOceanStation): HTMLElement {
+  const t = i18n.getFixedT(null, 'map');
   const root = document.createElement('div');
   root.className = 'min-w-[200px] space-y-1.5 text-xs';
 
@@ -26,23 +28,23 @@ function metoceanPopup(station: MetOceanStation): HTMLElement {
 
   const sub = document.createElement('div');
   sub.className = 'text-[11px] opacity-75';
-  sub.textContent = `${station.kind === 'radar_station' ? 'Weather Radar Station' : 'MetOcean Buoy'} · ${station.sourceAlias}`;
+  sub.textContent = `${station.kind === 'radar_station' ? t('popup.radarStation') : t('popup.buoy')} · ${station.sourceAlias}`;
   root.appendChild(sub);
 
   const rows: Array<[string, string]> = [];
   if (station.waveHeightM !== undefined) {
-    rows.push(['Wave Height (Hm0)', `${station.waveHeightM.toFixed(2)} m`]);
+    rows.push([t('popup.waveHeight'), `${station.waveHeightM.toFixed(2)} m`]);
   }
   if (station.wavePeriodS !== undefined) {
-    rows.push(['Wave Period (Tp)', `${station.wavePeriodS.toFixed(1)} s`]);
+    rows.push([t('popup.wavePeriod'), `${station.wavePeriodS.toFixed(1)} s`]);
   }
   if (station.seaTempC !== undefined) {
-    rows.push(['Sea Temp (SST)', `${station.seaTempC.toFixed(1)} °C`]);
+    rows.push([t('popup.seaTemp'), `${station.seaTempC.toFixed(1)} °C`]);
   }
   if (station.radarDbz !== undefined) {
-    rows.push(['Reflectivity', `${station.radarDbz} dBZ`]);
+    rows.push([t('popup.reflectivity'), `${station.radarDbz} dBZ`]);
   }
-  rows.push(['Position', formatCoordinate(station.lat, station.lon, 'dd')]);
+  rows.push([t('popup.position'), formatCoordinate(station.lat, station.lon, 'dd')]);
   root.appendChild(popupRows(rows));
   return root;
 }
@@ -83,7 +85,7 @@ export function MetoceanLayer() {
         iconSize: [16, 16],
         iconAnchor: [8, 8],
       });
-      L.marker([st.lat, st.lon], { icon, zIndexOffset: 350 })
+      L.marker([st.lat, st.lon], { icon, zIndexOffset: 350, title: st.name }) // accessible name
         .bindPopup(() => metoceanPopup(st), { maxWidth: 260, offset: [0, -8] })
         .addTo(group);
     }

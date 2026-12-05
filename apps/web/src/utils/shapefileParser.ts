@@ -1,4 +1,5 @@
 import shp, { combine, parseDbf, parseShp } from 'shpjs';
+import i18n from '../i18n/index.ts';
 import type { GeoJsonFeatureCollection, GeofenceZone } from '../types/tracking.ts';
 
 export interface ParsedShapefileResult {
@@ -41,9 +42,7 @@ function validateWgs84GeoJson(
     const isProjected =
       upper.includes('PROJCS[') || NON_WGS84_TOKENS.some((token) => upper.includes(token));
     if (isProjected) {
-      throw new Error(
-        'Rejected non-WGS84 Shapefile (.prj indicates a projected CRS such as UTM or Indian 1975). Please reproject to WGS84 (EPSG:4326) first.',
-      );
+      throw new Error(i18n.t('admin:shp.projected'));
     }
   }
 
@@ -55,7 +54,7 @@ function validateWgs84GeoJson(
   }
 
   if (allCoords.length === 0) {
-    throw new Error('Shapefile contains no valid geometries.');
+    throw new Error(i18n.t('admin:shp.empty'));
   }
 
   let anyInThailand = false;
@@ -68,9 +67,7 @@ function validateWgs84GeoJson(
       lat < -90 ||
       lat > 90
     ) {
-      throw new Error(
-        `Coordinates out of WGS84 degree range (${lon.toFixed(2)}, ${lat.toFixed(2)}). Projected coordinates (meters) are not supported—please export in WGS84 (EPSG:4326).`,
-      );
+      throw new Error(i18n.t('admin:shp.outOfRange', { lon: lon.toFixed(2), lat: lat.toFixed(2) }));
     }
     if (lat >= 3 && lat <= 22 && lon >= 94 && lon <= 108) {
       anyInThailand = true;
@@ -78,9 +75,7 @@ function validateWgs84GeoJson(
   }
 
   return {
-    thailandWarning: anyInThailand
-      ? undefined
-      : 'WGS84 validated, though geometries fall outside Thailand maritime bounds (3°N–22°N, 94°E–108°E).',
+    thailandWarning: anyInThailand ? undefined : i18n.t('admin:shp.outsideThailand'),
   };
 }
 
@@ -89,7 +84,7 @@ export async function parseShapefileUpload(
 ): Promise<ParsedShapefileResult> {
   const fileArray = Array.from(files);
   if (fileArray.length === 0) {
-    throw new Error('No file selected.');
+    throw new Error(i18n.t('admin:shp.noFile'));
   }
 
   const zipFile = fileArray.find((f) => f.name.toLowerCase().endsWith('.zip'));
@@ -134,9 +129,7 @@ export async function parseShapefileUpload(
       };
     }
   } else {
-    throw new Error(
-      'Please upload a .shp file (optionally paired with .dbf/.prj) or a .zip Shapefile archive.',
-    );
+    throw new Error(i18n.t('admin:shp.wrongFiles'));
   }
 
   const { thailandWarning } = validateWgs84GeoJson(rawCollection, prjText);

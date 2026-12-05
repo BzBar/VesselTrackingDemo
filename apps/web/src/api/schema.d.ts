@@ -166,6 +166,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/me/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Preferences
+         * @description The signed-in user's own UI preferences (FR-11); CSRF via CsrfMiddleware.
+         */
+        patch: operations["update_preferences_api_v1_auth_me_preferences_patch"];
+        trace?: never;
+    };
     "/api/v1/basemaps": {
         parameters: {
             query?: never;
@@ -1164,6 +1184,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Locale */
+            locale?: ("th" | "en") | null;
             /** Roles */
             roles: string[];
         };
@@ -1178,6 +1200,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Locale */
+            locale?: ("th" | "en") | null;
             /** Permissions */
             permissions: string[];
             /** Roles */
@@ -1349,6 +1373,14 @@ export interface components {
                 number,
                 number
             ][][];
+        };
+        /** Preferences */
+        Preferences: {
+            /**
+             * Locale
+             * @enum {string}
+             */
+            locale: "th" | "en";
         };
         /** ProbeBody */
         ProbeBody: {
@@ -1959,6 +1991,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeOut"];
+                };
+            };
+        };
+    };
+    update_preferences_api_v1_auth_me_preferences_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Preferences"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preferences"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

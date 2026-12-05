@@ -1,0 +1,50 @@
+{
+  "appName": "Vessel Tracking (Demo)",
+  "signOut": "Sign out",
+  "language": "Language",
+  "languages": {
+    "th": "ไทย",
+    "en": "English"
+  },
+  "theme": {
+    "toLight": "Switch to light theme",
+    "toDark": "Switch to dark theme"
+  },
+  "profileTitle": "Profile: {{profile}} · {{version}}",
+  "mainNav": "Workspace",
+  "tabs": {
+    "operations": "Live Operations",
+    "operationsShort": "Operations",
+    "geofences": "Geofences & Rules",
+    "geofencesShort": "Geofences",
+    "gis": "GIS & Basemaps",
+    "gisShort": "GIS / .shp",
+    "adapters": "API Adapters",
+    "adaptersShort": "APIs",
+    "users": "Users",
+    "usersShort": "Users"
+  },
+  "login": {
+    "intro": "Sign in with your account to open the console.",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Sign in",
+    "pending": "Signing in...",
+    "tooMany": "Too many sign-in attempts. Try again in {{seconds}} seconds.",
+    "tooManyLater": "Too many sign-in attempts. Try again in a few seconds.",
+    "invalid": "Invalid email or password.",
+    "failed": "Sign-in failed. Please try again."
+  },
+  "errors": {
+    "forbidden": "You do not have permission to do this.",
+    "notFound": "Not found: it may have been deleted in another session.",
+    "tooLarge": "File too large for upload (max 2 MB).",
+    "tooManyIn": "Too many requests. Try again in {{seconds}} s.",
+    "tooManyLater": "Too many requests. Try again later.",
+    "server": "Server error. Try again later.",
+    "unreachable": "Server unreachable. Check the connection and retry.",
+    "failed": "Request failed.",
+    "failedStatus": "Request failed ({{status}})"
+  },
+  "languageNotSaved": "Language changed on this browser only: saving it to your account failed."
+}

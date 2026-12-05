@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronRight, FileText, Plus } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { readableError } from '../../api/client.ts';
 import { API_ADAPTER_CATALOG, FREE_LIVE_API_PRESETS } from '../../data/thailandFleetSeed.ts';
 import type { FreeLiveApiPreset } from '../../types/tracking.ts';
@@ -11,6 +12,7 @@ import { useSources } from './store.ts';
 
 // API Adapters (data_sources:manage): add/test, manage, free presets and schema docs.
 export function SourcesTab() {
+  const { t } = useTranslation('admin');
   const managedApis = useSources((s) => s.managedApis);
   const [liveFreeExpanded, setLiveFreeExpanded] = useState(false);
   const [schemasExpanded, setSchemasExpanded] = useState(false);
@@ -43,20 +45,19 @@ export function SourcesTab() {
           className="w-full flex items-center justify-between gap-2 text-left group"
         >
           <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 font-[var(--font-display)] group-hover:text-sky-600 dark:group-hover:text-cyan-400 transition-colors">
-            3. Live Free APIs list ({FREE_LIVE_API_PRESETS.length})
+            {t('sources.freeTitle', { count: FREE_LIVE_API_PRESETS.length })}
           </span>
           {liveFreeExpanded ? (
-            <ChevronDown className="w-4 h-4 text-slate-500 shrink-0" />
+            <ChevronDown aria-hidden className="w-4 h-4 text-slate-500 shrink-0" />
           ) : (
-            <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
+            <ChevronRight aria-hidden className="w-4 h-4 text-slate-500 shrink-0" />
           )}
         </button>
 
         {liveFreeExpanded && (
           <div className="space-y-2.5 pt-1">
             <p className="text-[11px] text-slate-600 dark:text-slate-400">
-              Keyless AIS, ADS-B, Weather Radar, and MetOcean endpoints ready to overlay onto the
-              map.
+              {t('sources.freeIntro')}
             </p>
 
             <Notice notice={freePresetStatus} />
@@ -67,12 +68,7 @@ export function SourcesTab() {
                   (m) => m.id === preset.id || (!m.local && m.alias === preset.defaultAlias),
                 );
                 const isBusy = freePresetBusyId === preset.id;
-                const domainLabel =
-                  preset.domain === 'vessel'
-                    ? 'Vessel AIS'
-                    : preset.domain === 'metocean'
-                      ? 'Weather Radar / MetOcean'
-                      : 'Aircraft / Heli ADS-B';
+                const domainLabel = t(`sources.presetDomain.${preset.domain}`);
                 return (
                   <div
                     key={preset.id}
@@ -82,10 +78,10 @@ export function SourcesTab() {
                       <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                         {preset.name}
                       </div>
-                      <div className="mt-0.5 text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                      <div className="mt-0.5 text-[10px] font-mono text-slate-600 dark:text-slate-400">
                         {domainLabel}
                         <span aria-hidden="true"> · </span>
-                        Alias: {preset.defaultAlias}
+                        {t('sources.alias', { alias: preset.defaultAlias })}
                       </div>
                     </div>
                     <p className="text-[11px] text-slate-600 dark:text-slate-400">
@@ -97,12 +93,12 @@ export function SourcesTab() {
                       onClick={() => handleAddFreePreset(preset)}
                       className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-sky-600 dark:bg-cyan-500 text-white dark:text-slate-950 hover:bg-sky-700 dark:hover:bg-cyan-400 disabled:opacity-50 transition-colors"
                     >
-                      <Plus className="w-3.5 h-3.5" />
+                      <Plus aria-hidden className="w-3.5 h-3.5" />
                       {isBusy
-                        ? 'Loading feed...'
+                        ? t('sources.loadingFeed')
                         : alreadyAdded
-                          ? 'Refresh & Add into map'
-                          : 'Add into map'}
+                          ? t('sources.refreshAdd')
+                          : t('sources.addToMap')}
                     </button>
                   </div>
                 );
@@ -119,20 +115,19 @@ export function SourcesTab() {
           className="w-full flex items-center justify-between gap-2 text-left group"
         >
           <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 font-[var(--font-display)] group-hover:text-sky-600 dark:group-hover:text-cyan-400 transition-colors">
-            4. Support Standard API Schemas docs ({API_ADAPTER_CATALOG.length})
+            {t('sources.schemasTitle', { count: API_ADAPTER_CATALOG.length })}
           </span>
           {schemasExpanded ? (
-            <ChevronDown className="w-4 h-4 text-slate-500 shrink-0" />
+            <ChevronDown aria-hidden className="w-4 h-4 text-slate-500 shrink-0" />
           ) : (
-            <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
+            <ChevronRight aria-hidden className="w-4 h-4 text-slate-500 shrink-0" />
           )}
         </button>
 
         {schemasExpanded && (
           <div className="space-y-2.5 pt-1">
             <p className="text-[11px] text-slate-600 dark:text-slate-400">
-              Supported maritime AIS, aviation ADS-B, Weather Radar, and MetOcean JSON schemas
-              normalized by the proxy adapter.
+              {t('sources.schemasIntro')}
             </p>
 
             <div className="space-y-2.5">
@@ -147,22 +142,22 @@ export function SourcesTab() {
                       <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                         {adapter.name}
                       </span>
-                      <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 shrink-0">
+                      <span className="text-[10px] font-mono text-slate-600 dark:text-slate-400 shrink-0">
                         {adapter.protocol}
                       </span>
                     </div>
 
-                    <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                    <div className="text-[10px] font-mono text-slate-600 dark:text-slate-400">
                       {adapter.domain}
                       <span aria-hidden="true"> · </span>
-                      Auth: {adapter.authScheme}
+                      {t('sources.auth', { scheme: adapter.authScheme })}
                     </div>
 
                     <p className="text-[11px] text-slate-600 dark:text-slate-400">
                       {adapter.description}
                     </p>
 
-                    <div className="text-[10px] font-mono text-slate-500 truncate">
+                    <div className="text-[10px] font-mono text-slate-600 dark:text-slate-400 truncate">
                       {adapter.defaultEndpoint}
                     </div>
 
@@ -175,10 +170,11 @@ export function SourcesTab() {
                     <button
                       type="button"
                       onClick={() => setExpandedSchemaId(isExpanded ? null : adapter.id)}
-                      className="inline-flex items-center gap-1 pt-1 text-[11px] font-medium text-sky-600 dark:text-cyan-400 hover:underline"
+                      aria-expanded={isExpanded}
+                      className="inline-flex items-center gap-1 pt-1 text-[11px] font-medium text-sky-700 dark:text-cyan-400 hover:underline"
                     >
-                      <FileText className="w-3 h-3" />
-                      {isExpanded ? 'Hide Sample JSON Schema' : 'View Sample JSON Schema'}
+                      <FileText aria-hidden className="w-3 h-3" />
+                      {isExpanded ? t('sources.hideSchema') : t('sources.viewSchema')}
                     </button>
 
                     {isExpanded && (

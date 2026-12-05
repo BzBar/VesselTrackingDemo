@@ -90,6 +90,7 @@ def test_every_api_route_declares_access() -> None:
         ("POST", "/api/v1/auth/login"): "public",
         ("POST", "/api/v1/auth/logout"): "authenticated",
         ("GET", "/api/v1/auth/me"): "authenticated",
+        ("PATCH", "/api/v1/auth/me/preferences"): "authenticated",
         ("GET", USERS): "users:manage",
         ("POST", USERS): "users:manage",
         ("PATCH", USERS + "/{user_id}"): "users:manage",

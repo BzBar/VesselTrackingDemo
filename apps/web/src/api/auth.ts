@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
+import type { Locale } from '../i18n/index.ts';
 import { api, call, ME_KEY, queryClient, signOut } from './client.ts';
 import type { components } from './schema';
 
@@ -25,6 +26,16 @@ export function useLogin() {
     mutationFn: (body: { email: string; password: string }) =>
       call(api.POST('/api/v1/auth/login', { body })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ME_KEY }),
+  });
+}
+
+// The signed-in user's UI language, kept on the server (FR-11) and mirrored into `me`.
+export function useSaveLocale() {
+  return useMutation({
+    mutationFn: (locale: Locale) =>
+      call(api.PATCH('/api/v1/auth/me/preferences', { body: { locale } })),
+    onSuccess: ({ locale }) =>
+      queryClient.setQueryData<Me | null>(ME_KEY, (me) => me && { ...me, locale }),
   });
 }
 

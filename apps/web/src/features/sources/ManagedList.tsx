@@ -1,4 +1,5 @@
 import { CloudRain, Power, Ship, Trash2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { HelicopterIcon } from '../../components/HelicopterIcon.tsx';
 import { readableError } from '../../api/client.ts';
 import { Notice } from '../layout/Notice.tsx';
@@ -7,6 +8,7 @@ import { removeManagedApi, toggleManagedApi, useSources } from './store.ts';
 
 // Stored sources (optimistic toggle/remove, rolled back on error) plus this browser's local feeds.
 export function ManagedList() {
+  const { t } = useTranslation('admin');
   const managedApis = useSources((s) => s.managedApis);
   const toggle = useToggleSource();
   const remove = useDeleteSource();
@@ -17,18 +19,17 @@ export function ManagedList() {
     <section className="p-4 space-y-2.5">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100 font-[var(--font-display)]">
-          2. Manage APIs ({managedApis.length})
+          {t('sources.manageTitle', { count: managedApis.length })}
         </h3>
-        <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
-          {managedApis.filter((m) => m.enabled).length} active
+        <span className="text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-400">
+          {t('sources.activeCount', { count: managedApis.filter((m) => m.enabled).length })}
         </span>
       </div>
 
       <Notice notice={notice} />
       {managedApis.length === 0 ? (
-        <div className="p-3 rounded-md border border-dashed border-slate-300 dark:border-slate-700 text-[11px] text-slate-500 dark:text-slate-400">
-          No API sources added to the map yet. Add a custom source above or expand Live Free APIs
-          below.
+        <div className="p-3 rounded-md border border-dashed border-slate-300 dark:border-slate-700 text-[11px] text-slate-600 dark:text-slate-400">
+          {t('sources.manageEmpty')}
         </div>
       ) : (
         <div className="space-y-2">
@@ -36,13 +37,15 @@ export function ManagedList() {
             const stationCount = api.metoceanStations?.length ?? 0;
             const summaryCount =
               api.domain === 'metocean'
-                ? `${stationCount} stations${api.radarTileUrl ? ' + radar' : ''}`
-                : `${api.tracks.length} tracks`;
+                ? t(api.radarTileUrl ? 'sources.stationsRadar' : 'sources.stations', {
+                    count: stationCount,
+                  })
+                : t('sources.tracks', { count: api.tracks.length });
             return (
               <div
                 key={api.id}
                 className={`p-3 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#090E1A] space-y-2 ${
-                  api.enabled ? '' : 'opacity-65'
+                  api.enabled ? '' : 'opacity-80'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -59,7 +62,7 @@ export function ManagedList() {
                         {api.alias}
                       </span>
                     </div>
-                    <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                    <div className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-400 font-mono tabular-nums">
                       {api.domain}
                       <span aria-hidden="true"> · </span>
                       {summaryCount}
@@ -67,29 +70,29 @@ export function ManagedList() {
                       <span
                         className={
                           api.enabled
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-slate-500 dark:text-slate-400'
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-slate-600 dark:text-slate-400'
                         }
                       >
-                        {api.enabled ? 'Enabled' : 'Disabled'}
+                        {api.enabled ? t('sources.enabled') : t('sources.disabled')}
                       </span>
                       {api.hasSecret && (
                         <>
                           <span aria-hidden="true"> · </span>
-                          token stored
+                          {t('sources.tokenStored')}
                         </>
                       )}
                     </div>
                   </div>
                 </div>
 
-                <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                <div className="text-[10px] font-mono text-slate-600 dark:text-slate-400 truncate">
                   {api.endpointUrl}
                 </div>
 
                 {api.attribution && (
-                  <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                    Data:{' '}
+                  <div className="text-[10px] text-slate-600 dark:text-slate-400">
+                    {t('sources.data')}{' '}
                     <a
                       href={api.attribution.url}
                       target="_blank"
@@ -111,16 +114,16 @@ export function ManagedList() {
                         : 'border-emerald-500/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10'
                     }`}
                   >
-                    <Power className="w-3 h-3" />
-                    {api.enabled ? 'Disable' : 'Enable'}
+                    <Power aria-hidden className="w-3 h-3" />
+                    {api.enabled ? t('users.disable') : t('users.enable')}
                   </button>
                   <button
                     type="button"
                     onClick={() => (api.local ? removeManagedApi(api.id) : remove.mutate(api.id))}
                     className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-[11px] font-medium rounded border border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors"
                   >
-                    <Trash2 className="w-3 h-3" />
-                    Remove
+                    <Trash2 aria-hidden className="w-3 h-3" />
+                    {t('sources.remove')}
                   </button>
                 </div>
               </div>

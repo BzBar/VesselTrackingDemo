@@ -2,17 +2,17 @@ import { can, type Me } from '../../api/auth.ts';
 import { useUi } from '../../stores/ui.ts';
 import type { WorkspaceTab } from '../../types/tracking.ts';
 
-// Nav tabs: [id, desktop label, mobile label, permission needed (SPEC §5.7)].
-export const TABS: Array<[WorkspaceTab, string, string, string | null]> = [
-  ['operations', 'Live Operations', 'Operations', null],
-  ['geofences', 'Geofences & Rules', 'Geofences', 'geofences:manage'],
-  ['gis', 'GIS & Basemaps', 'GIS / .shp', 'gis:manage'],
-  ['adapters', 'API Adapters', 'APIs', 'data_sources:manage'],
-  ['users', 'Users', 'Users', 'users:manage'],
+// Nav tabs: [id, permission needed (SPEC §5.7)]. Labels: common.json tabs.<id> / tabs.<id>Short.
+export const TABS: Array<[WorkspaceTab, string | null]> = [
+  ['operations', null],
+  ['geofences', 'geofences:manage'],
+  ['gis', 'gis:manage'],
+  ['adapters', 'data_sources:manage'],
+  ['users', 'users:manage'],
 ];
 
 export function tabAllowed(me: Me, tab: WorkspaceTab): boolean {
-  const permission = TABS.find(([id]) => id === tab)?.[3];
+  const permission = TABS.find(([id]) => id === tab)?.[1];
   return !permission || can(me, permission);
 }
 

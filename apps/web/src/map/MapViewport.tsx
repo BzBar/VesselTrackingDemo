@@ -1,5 +1,6 @@
 import L from 'leaflet';
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { THAILAND_BOUNDS } from '../data/thailandFleetSeed.ts';
 import { LiveFeed } from '../features/tracks/live.ts';
 import { setLiveMapView, useMapStore } from '../stores/map.ts';
@@ -26,6 +27,7 @@ import { DEFAULT_MEASURE_OPTIONS, MeasureTool } from './tools/measure.tsx';
 // Owns the L.Map; layers and tools are children that add and remove their own Leaflet objects.
 // Map-wide settings (bounds lock, fly-to, cursor, viewport snapshot) live here.
 export function MapViewport({ canEditGeofences }: { canEditGeofences: boolean }) {
+  const { t } = useTranslation('map');
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [map, setMap] = useState<L.Map | null>(null);
   const toolMode = useUi((s) => s.toolMode);
@@ -84,7 +86,9 @@ export function MapViewport({ canEditGeofences }: { canEditGeofences: boolean })
 
   return (
     <div className="relative flex-1 h-full overflow-hidden bg-slate-100 dark:bg-[#070B14]">
-      <div ref={containerRef} className="w-full h-full" />
+      {/* Tracks are drawn on a canvas: the keyboard and screen-reader route to them is the
+          Live Operations roster (opens the inspector) and the alert feed's live region. */}
+      <div ref={containerRef} role="region" aria-label={t('map.label')} className="w-full h-full" />
       {map && (
         <MapContext.Provider value={map}>
           <LiveFeed />

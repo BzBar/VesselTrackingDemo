@@ -27,6 +27,7 @@ pytestmark = pytest.mark.integration
 IMAGE = "postgis/postgis:16-3.5"  # same as infra/compose/compose.yml
 PASSWORD = "correct horse battery"
 LOGIN, LOGOUT, ME, CSRF = (f"/api/v1/auth/{p}" for p in ("login", "logout", "me", "csrf"))
+PREFS = f"{ME}/preferences"
 
 
 @pytest.fixture(scope="module")
@@ -317,6 +318,39 @@ async def test_csrf_endpoint_keeps_session_token(c: httpx.AsyncClient, email: st
     assert (await c.get(CSRF)).json()["csrf_token"] == bound
 
 
+async def test_locale_preference_round_trip(c: httpx.AsyncClient, email: str, pg_url: str) -> None:
+    assert (await login(c, email)).json()["locale"] is None  # not chosen: web falls back
+    assert (await c.get(ME)).json()["locale"] is None
+    r = await c.patch(PREFS, json={"locale": "en"}, headers={"X-CSRF-Token": c.cookies["vtc_csrf"]})
+    assert (r.status_code, r.json()) == (200, {"locale": "en"})
+    assert (await c.get(ME)).json()["locale"] == "en"
+    await logout(c)
+    assert (await login(c, email)).json()["locale"] == "en"  # survives a new session
+    engine = create_async_engine(pg_url)
+    async with engine.connect() as conn:
+        q = text("SELECT action, before, after FROM audit_log WHERE action = 'preferences_updated'")
+        rows = (await conn.execute(q)).all()
+    await engine.dispose()
+    assert ("preferences_updated", {"locale": None}, {"locale": "en"}) in rows
+
+
+@pytest.mark.parametrize("body", [{"locale": "fr"}, {"locale": None}, {}, {"locale": "en", "x": 1}])
+async def test_locale_preference_validated(
+    c: httpx.AsyncClient, email: str, body: dict[str, Any]
+) -> None:
+    await login(c, email)
+    r = await c.patch(PREFS, json=body, headers={"X-CSRF-Token": c.cookies["vtc_csrf"]})
+    assert r.status_code == 422
+
+
+async def test_locale_preference_needs_session_and_csrf(c: httpx.AsyncClient, email: str) -> None:
+    assert (await c.patch(PREFS, json={"locale": "en"})).status_code in (401, 403)
+    await login(c, email)
+    r = await c.patch(PREFS, json={"locale": "en"})
+    assert error(r) == (403, "forbidden", "CSRF token missing or invalid")
+    assert (await c.get(ME)).json()["locale"] is None
+
+
 def test_no_http_path_creates_users_without_an_admin() -> None:
     # The first admin comes from the CLI; HTTP user writes all need users:manage (T-104).
     app = create_app(make_settings(), probes={})
@@ -328,6 +362,7 @@ def test_no_http_path_creates_users_without_an_admin() -> None:
     assert writes == {
         LOGIN: "public",
         LOGOUT: "authenticated",
+        PREFS: "authenticated",  # own preferences only: no user or role change
         "/api/v1/users": "users:manage",
         "/api/v1/users/{user_id}": "users:manage",
         "/api/v1/users/{user_id}/roles": "users:manage",

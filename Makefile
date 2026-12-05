@@ -9,7 +9,7 @@ TEST_ENV := DOCKER_HOST=unix://$(RD_SOCK) TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=
 endif
 
 .PHONY: help setup dev dev-api build lint typecheck test test-load test-unit fmt fixtures certs up up-enterprise down logs ps \
-	db-migrate db-downgrade db-revision db-seed gen-client
+	db-migrate db-downgrade db-revision db-seed gen-client e2e
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-13s %s\n", $$1, $$2}'
@@ -48,6 +48,9 @@ test: ## pytest incl. Docker integration tests (coverage: vtc_domain >= 90%, vtc
 	uv run coverage report --include='*/vtc_api/*' --fail-under=70 --format=total
 	uv run coverage report --include='*/vtc_worker/*' --fail-under=80 --format=total
 	$(PNPM) --filter @vtc/web test
+
+e2e: ## Playwright E2E + axe against a running stack (env: E2E_BASE_URL, E2E_ADMIN_EMAIL/PASSWORD); not in CI yet
+	$(PNPM) exec playwright test -c e2e/playwright.config.ts
 
 test-load: ## Strict perf targets (T-206 fusion lag p95 < 300 ms) on the reference host; not in CI
 	$(TEST_ENV) uv run pytest -m load -s

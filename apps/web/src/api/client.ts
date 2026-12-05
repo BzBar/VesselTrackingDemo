@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import createClient, { type Middleware } from 'openapi-fetch';
+import i18n from '../i18n/index.ts';
 import { apiUrl } from '../utils/api.ts';
 import type { paths } from './schema';
 
@@ -66,7 +67,7 @@ export async function call<T>(
   if (response.ok) return data as T;
   const message =
     (error as { error?: { message?: string } } | undefined)?.error?.message ??
-    `Request failed (${response.status})`;
+    i18n.t('errors.failedStatus', { status: response.status });
   throw new ApiError(response.status, message, response.headers.get('Retry-After'));
 }
 
@@ -74,14 +75,16 @@ export async function call<T>(
 // message; the generic codes get a sentence. Non-API errors (e.g. a bad .shp) keep their message.
 export function readableError(err: unknown): string {
   if (err instanceof ApiError) {
-    if (err.status === 403) return 'You do not have permission to do this.';
-    if (err.status === 404) return 'Not found: it may have been deleted in another session.';
-    if (err.status === 413) return 'File too large for upload (max 2 MB).';
+    if (err.status === 403) return i18n.t('errors.forbidden');
+    if (err.status === 404) return i18n.t('errors.notFound');
+    if (err.status === 413) return i18n.t('errors.tooLarge');
     if (err.status === 429)
-      return `Too many requests. Try again${err.retryAfter ? ` in ${err.retryAfter} s` : ' later'}.`;
-    if (err.status === 500) return 'Server error. Try again later.';
-    return err.message;
+      return err.retryAfter
+        ? i18n.t('errors.tooManyIn', { seconds: err.retryAfter })
+        : i18n.t('errors.tooManyLater');
+    if (err.status === 500) return i18n.t('errors.server');
+    return err.message; // server's field-level text (English; API messages are not localised)
   }
-  if (err instanceof TypeError) return 'Server unreachable. Check the connection and retry.';
-  return err instanceof Error ? err.message : 'Request failed.';
+  if (err instanceof TypeError) return i18n.t('errors.unreachable');
+  return err instanceof Error ? err.message : i18n.t('errors.failed');
 }

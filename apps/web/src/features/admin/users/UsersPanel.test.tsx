@@ -56,7 +56,7 @@ describe('UsersPanel', () => {
     expect((own.getByRole('button', { name: /disable/i }) as HTMLButtonElement).disabled).toBe(
       true,
     );
-    expect((own.getByLabelText('system_admin') as HTMLInputElement).disabled).toBe(true);
+    expect((own.getByLabelText('System Admin') as HTMLInputElement).disabled).toBe(true);
     expect((own.getByRole('button', { name: /erase/i }) as HTMLButtonElement).disabled).toBe(true);
   });
 

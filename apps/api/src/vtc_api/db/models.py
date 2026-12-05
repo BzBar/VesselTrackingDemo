@@ -7,7 +7,7 @@ outlive the users/assets/rules they mention.
 
 import uuid
 from datetime import datetime
-from typing import Any, get_args
+from typing import Any, Literal, get_args
 
 from geoalchemy2 import Geography, Geometry
 from sqlalchemy import (
@@ -45,6 +45,8 @@ GEOFENCE_SOURCES: tuple[str, ...] = get_args(GeofenceZone.model_fields["source"]
 ALERT_STATUSES = ("open", "acknowledged", "resolved")
 USER_STATUSES = ("active", "disabled", "locked")
 AUTH_PROVIDERS = ("local", "oidc")
+Locale = Literal["th", "en"]  # web i18n resources (FR-11)
+LOCALES = get_args(Locale)
 GIS_LAYER_KINDS = ("shapefile", "arcgis_mapserver", "arcgis_featureserver")  # web GisOverlayLayer
 BASEMAP_KINDS = ("arcgis_mapserver", "xyz")
 FACILITY_KINDS = ("platform", "helibase", "port")  # web OffshoreFacility
@@ -103,6 +105,7 @@ class User(Base):
     __table_args__ = (
         enum_check("auth_provider", AUTH_PROVIDERS),
         enum_check("status", USER_STATUSES),
+        enum_check("locale", LOCALES),
         Index("uq_users_email", func.lower(text("email")), unique=True),
         UniqueConstraint("auth_provider", "external_id"),
     )
@@ -115,6 +118,7 @@ class User(Base):
     status: Mapped[str] = mapped_column(Text, server_default="active")
     created_at: Timestamp = now()
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    locale: Mapped[Locale | None] = mapped_column(Text)  # UI language; NULL = not chosen yet
 
 
 class Role(Base):

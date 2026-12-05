@@ -15,6 +15,15 @@
     font-family: var(--font-sans);
   }
 
+  /* Visible keyboard focus in both themes (WCAG 2.4.7); controls with their own ring keep it. */
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid #0369a1;
+    outline-offset: 2px;
+  }
+  .dark :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline-color: #22d3ee;
+  }
+
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }

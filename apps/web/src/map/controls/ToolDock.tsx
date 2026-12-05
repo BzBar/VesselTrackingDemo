@@ -1,5 +1,6 @@
 import { Circle, Lock, Minus, MousePointer, Pentagon, Plus, RotateCcw, Ruler } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { MapToolMode } from '../../types/tracking.ts';
 import { useMap } from '../context.ts';
 
@@ -22,56 +23,55 @@ export function ToolDock({
   canEditGeofences: boolean;
   onSelectTool: (mode: MapToolMode) => void;
 }) {
+  const { t } = useTranslation('map');
   const map = useMap();
-  const drawTitle = (shape: string) =>
-    canEditGeofences ? `Draw ${shape} Geofence` : 'Your role cannot draw geofences';
+  const drawTitle = (mode: MapToolMode) =>
+    canEditGeofences ? t(`tools.title.${mode}`) : t('tools.noDraw');
   const lockedIcon = (icon: ReactNode) =>
-    canEditGeofences ? icon : <Lock className="w-3 h-3 opacity-70 shrink-0" />;
+    canEditGeofences ? icon : <Lock aria-hidden className="w-3 h-3 opacity-70 shrink-0" />;
 
-  const tools: Array<[MapToolMode, string, string, ReactNode, string]> = [
+  // [mode, title, icon, active class]; label: map.json tools.<mode>.
+  const tools: Array<[MapToolMode, string, ReactNode, string]> = [
     [
       'pan',
-      'Inspect',
-      'Inspect & Pan',
-      <MousePointer className="w-3.5 h-3.5 shrink-0" />,
+      t('tools.title.pan'),
+      <MousePointer aria-hidden className="w-3.5 h-3.5 shrink-0" />,
       TOOL_ACTIVE,
     ],
     [
       'measure',
-      'Measure',
-      'Measure Distance (NM), Area & Position',
-      <Ruler className="w-3.5 h-3.5 shrink-0" />,
+      t('tools.title.measure'),
+      <Ruler aria-hidden className="w-3.5 h-3.5 shrink-0" />,
       'bg-amber-500 text-slate-950',
     ],
     [
       'draw_polygon',
-      'Polygon',
-      drawTitle('Polygon'),
-      lockedIcon(<Pentagon className="w-3.5 h-3.5 shrink-0" />),
+      drawTitle('draw_polygon'),
+      lockedIcon(<Pentagon aria-hidden className="w-3.5 h-3.5 shrink-0" />),
       TOOL_ACTIVE,
     ],
     [
       'draw_circle',
-      'Circle',
-      drawTitle('Circle'),
-      lockedIcon(<Circle className="w-3.5 h-3.5 shrink-0" />),
+      drawTitle('draw_circle'),
+      lockedIcon(<Circle aria-hidden className="w-3.5 h-3.5 shrink-0" />),
       TOOL_ACTIVE,
     ],
   ];
 
   return (
     <>
-      <div className={DOCK_CLASS}>
-        {tools.map(([mode, label, title, icon, activeClass]) => (
+      <div role="toolbar" aria-label={t('tools.label')} className={DOCK_CLASS}>
+        {tools.map(([mode, title, icon, activeClass]) => (
           <button
             key={mode}
             type="button"
+            aria-pressed={toolMode === mode}
             onClick={() => onSelectTool(mode)}
             title={title}
             className={`${TOOL_CLASS} ${toolMode === mode ? activeClass : TOOL_IDLE}`}
           >
             {icon}
-            <span>{label}</span>
+            <span>{t(`tools.${mode}`)}</span>
           </button>
         ))}
       </div>
@@ -80,27 +80,29 @@ export function ToolDock({
         <button
           type="button"
           onClick={() => map.zoomIn()}
-          aria-label="Zoom in"
+          aria-label={t('tools.zoomIn')}
+          title={t('tools.zoomIn')}
           className={`${ZOOM_CLASS} border-b border-slate-200 dark:border-slate-800`}
         >
-          <Plus className="w-4 h-4" />
+          <Plus aria-hidden className="w-4 h-4" />
         </button>
         <button
           type="button"
           onClick={() => map.zoomOut()}
-          aria-label="Zoom out"
+          aria-label={t('tools.zoomOut')}
+          title={t('tools.zoomOut')}
           className={`${ZOOM_CLASS} border-b border-slate-200 dark:border-slate-800`}
         >
-          <Minus className="w-4 h-4" />
+          <Minus aria-hidden className="w-4 h-4" />
         </button>
         <button
           type="button"
           onClick={() => map.flyTo([9.15, 101.25], 7, { duration: 0.6 })}
-          aria-label="Reset Gulf of Thailand view"
-          title="Reset to Gulf of Thailand"
+          aria-label={t('tools.reset')}
+          title={t('tools.reset')}
           className={ZOOM_CLASS}
         >
-          <RotateCcw className="w-4 h-4" />
+          <RotateCcw aria-hidden className="w-4 h-4" />
         </button>
       </div>
     </>

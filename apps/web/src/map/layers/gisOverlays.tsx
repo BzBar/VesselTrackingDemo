@@ -3,6 +3,7 @@ import L from 'leaflet';
 import { useEffect, useState } from 'react';
 import { ApiError } from '../../api/client.ts';
 import { layerFeaturesQuery } from '../../features/gis/actions.ts';
+import i18n from '../../i18n/index.ts';
 import { useLayers } from '../../stores/layers.ts';
 import type { GisOverlayLayer } from '../../types/tracking.ts';
 import { useMap } from '../context.ts';
@@ -62,7 +63,7 @@ function featurePopup(layerName: string, props: Record<string, unknown> | null):
     }
   } else {
     const emptyEl = document.createElement('div');
-    emptyEl.textContent = 'No attribute table';
+    emptyEl.textContent = i18n.t('map:popup.noAttributes');
     wrapper.appendChild(emptyEl);
   }
   return wrapper;

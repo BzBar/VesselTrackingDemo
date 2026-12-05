@@ -1,5 +1,6 @@
 import { queryOptions, useMutation } from '@tanstack/react-query';
 import { api, call, queryClient, readableError } from '../../api/client.ts';
+import i18n from '../../i18n/index.ts';
 import { optimistic } from '../../api/optimistic.ts';
 import type { components } from '../../api/schema';
 import type {
@@ -72,8 +73,11 @@ const addedMessage = (
   metocean: boolean,
 ) =>
   metocean
-    ? `Added "${alias}" to Manage APIs (${stations} station(s)${radar ? ' + live radar tiles' : ''}).`
-    : `Added "${alias}" to Manage APIs (${tracks} track(s) overlaid).`;
+    ? i18n.t(radar ? 'admin:sources.addedRadar' : 'admin:sources.addedStations', {
+        alias,
+        count: stations,
+      })
+    : i18n.t('admin:sources.addedTracks', { alias, count: tracks });
 
 const kindOf = (kind?: string): SourceIn['adapter_kind'] =>
   kind === 'opensky' || kind === 'adsb_v2' ? kind : 'custom_json';
@@ -126,7 +130,7 @@ export async function testApiSource(
 ): Promise<FeedResult> {
   const url = endpointUrl.trim();
   if (domain === 'metocean') {
-    throw new Error('Custom MetOcean endpoints are not supported yet. Use the MetOcean presets.');
+    throw new Error(i18n.t('admin:sources.metoceanCustom'));
   }
   const source = await call(
     api.POST('/api/v1/sources', {
@@ -149,7 +153,7 @@ export async function testApiSource(
   }
 }
 
-const SIGNED_OUT = 'Signed out: source not added.';
+const signedOut = () => i18n.t('admin:sources.signedOut');
 const toggleSource = (id: string) => call(api.POST('/api/v1/sources/{source_id}/toggle', path(id)));
 
 // Add = create the real (disabled) source, test it, enable it when the test passes. The token is
@@ -163,11 +167,11 @@ export async function addManagedApi(input: {
 }): Promise<string> {
   const alias = input.alias.trim();
   if (!alias) {
-    throw new Error('Please enter an Alias before adding this API.');
+    throw new Error(i18n.t('admin:sources.aliasRequired'));
   }
   const url = input.endpointUrl.trim();
   if (input.domain === 'metocean') {
-    throw new Error('Custom MetOcean endpoints are not supported yet. Use the MetOcean presets.');
+    throw new Error(i18n.t('admin:sources.metoceanCustom'));
   }
   const current = sessionGuard();
   const source = await call(
@@ -183,19 +187,19 @@ export async function addManagedApi(input: {
       },
     }),
   );
-  if (!current()) return SIGNED_OUT;
+  if (!current()) return signedOut();
   void queryClient.invalidateQueries({ queryKey: SOURCES_KEY });
   let tracks: TrackAsset[];
   try {
     tracks = await queryClient.fetchQuery(sampleQuery(source));
   } catch (err) {
-    throw new Error(`Saved "${alias}" as disabled: the test failed. ${readableError(err)}`, {
+    throw new Error(i18n.t('admin:sources.savedDisabled', { alias, reason: readableError(err) }), {
       cause: err,
     });
   }
-  if (!current()) return SIGNED_OUT;
+  if (!current()) return signedOut();
   await toggleSource(source.id);
-  if (!current()) return SIGNED_OUT;
+  if (!current()) return signedOut();
   void queryClient.invalidateQueries({ queryKey: SOURCES_KEY });
   return addedMessage(alias, tracks.length, 0, false, false);
 }
@@ -221,7 +225,7 @@ export async function addFreePresetToMap(
     await queryClient.refetchQueries({ queryKey: sampleKey(existing.id) });
     if (!existing.enabled && current()) await toggleSource(existing.id);
     if (current()) void queryClient.invalidateQueries({ queryKey: SOURCES_KEY });
-    return `Refreshed "${existing.alias}".`;
+    return i18n.t('admin:sources.refreshed', { alias: existing.alias });
   }
   // MetOcean presets map to the built-in weather proxies; the API stores track sources only.
   const current = sessionGuard();
@@ -240,7 +244,7 @@ export async function addFreePresetToMap(
         };
   const mappedStations = mapStations(result, preset.id, preset.defaultAlias);
 
-  if (!current()) return SIGNED_OUT;
+  if (!current()) return signedOut();
   upsertManagedSource({
     id: preset.id,
     alias: preset.defaultAlias,

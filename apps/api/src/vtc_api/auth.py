@@ -28,7 +28,7 @@ from typing import Annotated, Any, Protocol
 import structlog
 from argon2.exceptions import InvalidHashError, VerificationError
 from fastapi import APIRouter, Depends, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from redis.asyncio import Redis
 from sqlalchemy import Select, func, select
 from sqlalchemy.dialects.postgresql import aggregate_order_by
@@ -38,7 +38,7 @@ from starlette.requests import HTTPConnection
 
 from vtc_api.audit import audit
 from vtc_api.db import get_db
-from vtc_api.db.models import Role, User, UserRole
+from vtc_api.db.models import Locale, Role, User, UserRole
 from vtc_api.passwords import MAX_LENGTH, hasher
 from vtc_api.settings import Settings
 
@@ -185,6 +185,7 @@ class Me(BaseModel):
     email: str
     display_name: str
     roles: list[str]
+    locale: Locale | None = None  # None: not chosen, the web app falls back (FR-11)
 
 
 class MeOut(Me):
@@ -236,6 +237,7 @@ async def signed_in(
         email=user.email,
         display_name=user.display_name,
         roles=roles,
+        locale=user.locale,
         session_id=sid,
     )
 
@@ -325,7 +327,13 @@ async def login(body: LoginBody, request: Request, response: Response, db: Db) -
         )
     )
     user.last_login_at = datetime.now(UTC)
-    me = Me(id=user.id, email=user.email, display_name=user.display_name, roles=roles)
+    me = Me(
+        id=user.id,
+        email=user.email,
+        display_name=user.display_name,
+        roles=roles,
+        locale=user.locale,
+    )
     request.state.user_id = user.id
     await audit(db, request, "login_succeeded", "user", user.id)
     await db.commit()
@@ -368,3 +376,27 @@ async def me(response: Response, user: Annotated[CurrentUser, Depends(current_us
     response.headers["Cache-Control"] = "no-store"
     permissions = sorted(p.value for p in permissions_of(user.roles))
     return MeOut(**user.model_dump(exclude={"session_id"}), permissions=permissions)
+
+
+class Preferences(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    locale: Locale
+
+
+@router.patch("/me/preferences")
+async def update_preferences(
+    body: Preferences,
+    request: Request,
+    db: Db,
+    user: Annotated[CurrentUser, Depends(current_user)],
+) -> Preferences:
+    """The signed-in user's own UI preferences (FR-11); CSRF via CsrfMiddleware."""
+    row = await db.get(User, user.id)
+    assert row is not None  # current_user just loaded it
+    before = {"locale": row.locale}
+    row.locale = body.locale
+    await audit(
+        db, request, "preferences_updated", "user", user.id, before=before, after=body.model_dump()
+    )
+    await db.commit()
+    return body

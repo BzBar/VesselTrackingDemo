@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Power, Trash2, UserPlus } from 'lucide-react';
-import { api, call, queryClient } from '../../../api/client.ts';
+import { useTranslation } from 'react-i18next';
+import { api, call, queryClient, readableError } from '../../../api/client.ts';
 import type { components } from '../../../api/schema';
 
 type User = components['schemas']['UserOut'];
@@ -14,10 +15,10 @@ const INPUT =
 const SMALL_BTN =
   'inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors';
 
-const message = (err: unknown) => (err instanceof Error ? err.message : 'Request failed.');
-
 // System Admin user management (users:manage). Server enforces the last-admin and self rules.
 export function UsersPanel({ currentUserId }: { currentUserId: string }) {
+  const { t } = useTranslation('admin');
+  const message = readableError;
   const users = useQuery({
     queryKey: USERS_KEY,
     // shortcut: first 200 users only, add paging when an org has more.
@@ -41,7 +42,7 @@ export function UsersPanel({ currentUserId }: { currentUserId: string }) {
       () => call(api.POST('/api/v1/users', { body: { ...draft, roles: draftRoles } })),
       {
         onSuccess: () => {
-          setFeedback({ type: 'ok', msg: `Created ${draft.email}.` });
+          setFeedback({ type: 'ok', msg: t('users.created', { email: draft.email }) });
           setDraft({ email: '', display_name: '', password: '' });
         },
       },
@@ -49,10 +50,7 @@ export function UsersPanel({ currentUserId }: { currentUserId: string }) {
   };
   const path = (user: User) => ({ params: { path: { user_id: user.id } } });
   const setStatus = (user: User, status: 'active' | 'disabled') => {
-    if (
-      status === 'disabled' &&
-      !window.confirm(`Disable ${user.email}? Their sessions end at once.`)
-    )
+    if (status === 'disabled' && !window.confirm(t('users.confirmDisable', { email: user.email })))
       return;
     action.mutate(() =>
       call(api.PATCH('/api/v1/users/{user_id}', { ...path(user), body: { status } })),
@@ -67,12 +65,7 @@ export function UsersPanel({ currentUserId }: { currentUserId: string }) {
     );
   };
   const erase = (user: User) => {
-    if (
-      !window.confirm(
-        `Erase ${user.email}? Personal data is removed and the account is disabled. This cannot be undone.`,
-      )
-    )
-      return;
+    if (!window.confirm(t('users.confirmErase', { email: user.email }))) return;
     action.mutate(() => call(api.POST('/api/v1/users/{user_id}/erase', path(user))));
   };
 
@@ -82,30 +75,32 @@ export function UsersPanel({ currentUserId }: { currentUserId: string }) {
         onSubmit={create}
         className="p-3.5 border-b border-slate-200 dark:border-slate-800 space-y-2"
       >
-        <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">New user</div>
+        <h2 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+          {t('users.new')}
+        </h2>
         <input
-          aria-label="Email"
+          aria-label={t('users.email')}
           type="email"
           required
-          placeholder="Email"
+          placeholder={t('users.email')}
           value={draft.email}
           onChange={(e) => setDraft({ ...draft, email: e.target.value })}
           className={INPUT}
         />
         <input
-          aria-label="Display name"
+          aria-label={t('users.displayName')}
           required
-          placeholder="Display name"
+          placeholder={t('users.displayName')}
           value={draft.display_name}
           onChange={(e) => setDraft({ ...draft, display_name: e.target.value })}
           className={INPUT}
         />
         <input
-          aria-label="Initial password"
+          aria-label={t('users.password')}
           type="password"
           required
           autoComplete="new-password"
-          placeholder="Initial password"
+          placeholder={t('users.password')}
           value={draft.password}
           onChange={(e) => setDraft({ ...draft, password: e.target.value })}
           className={INPUT}
@@ -122,7 +117,7 @@ export function UsersPanel({ currentUserId }: { currentUserId: string }) {
                   )
                 }
               />
-              {role}
+              {t(`roles.${role}`)}
             </label>
           ))}
         </div>
@@ -131,8 +126,8 @@ export function UsersPanel({ currentUserId }: { currentUserId: string }) {
           disabled={action.isPending}
           className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-sky-600 dark:bg-cyan-500 text-white dark:text-slate-950 hover:bg-sky-700 dark:hover:bg-cyan-400 disabled:opacity-50 transition-colors"
         >
-          <UserPlus className="w-3.5 h-3.5" />
-          Create user
+          <UserPlus aria-hidden className="w-3.5 h-3.5" />
+          {t('users.create')}
         </button>
         {feedback && (
           <div
@@ -156,19 +151,19 @@ export function UsersPanel({ currentUserId }: { currentUserId: string }) {
           <div key={user.id} className="p-3.5 space-y-1.5 text-xs">
             <div className="flex items-center justify-between gap-2">
               <span className="font-medium text-slate-900 dark:text-slate-100 truncate">
-                {user.display_name || '(erased)'}
+                {user.display_name || t('users.erased')}
               </span>
               <span
                 className={
                   user.status === 'active'
                     ? 'text-emerald-700 dark:text-emerald-400'
-                    : 'text-slate-500 dark:text-slate-400'
+                    : 'text-slate-600 dark:text-slate-400'
                 }
               >
-                {user.status}
+                {t(`userStatus.${user.status}`, { defaultValue: user.status })}
               </span>
             </div>
-            <div className="text-slate-500 dark:text-slate-400 truncate">{user.email}</div>
+            <div className="text-slate-600 dark:text-slate-400 truncate">{user.email}</div>
             <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-700 dark:text-slate-300">
               {ROLES.map((role) => (
                 <label key={role} className="inline-flex items-center gap-1">
@@ -181,7 +176,7 @@ export function UsersPanel({ currentUserId }: { currentUserId: string }) {
                     }
                     onChange={() => toggleRole(user, role)}
                   />
-                  {role}
+                  {t(`roles.${role}`)}
                 </label>
               ))}
             </div>
@@ -192,8 +187,8 @@ export function UsersPanel({ currentUserId }: { currentUserId: string }) {
                 disabled={action.isPending || user.id === currentUserId}
                 onClick={() => setStatus(user, user.status === 'active' ? 'disabled' : 'active')}
               >
-                <Power className="w-3 h-3" />
-                {user.status === 'active' ? 'Disable' : 'Enable'}
+                <Power aria-hidden className="w-3 h-3" />
+                {user.status === 'active' ? t('users.disable') : t('users.enable')}
               </button>
               <button
                 type="button"
@@ -201,8 +196,8 @@ export function UsersPanel({ currentUserId }: { currentUserId: string }) {
                 disabled={action.isPending || user.id === currentUserId}
                 onClick={() => erase(user)}
               >
-                <Trash2 className="w-3 h-3" />
-                Erase
+                <Trash2 aria-hidden className="w-3 h-3" />
+                {t('users.erase')}
               </button>
             </div>
           </div>
