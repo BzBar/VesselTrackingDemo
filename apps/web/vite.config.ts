@@ -12,8 +12,7 @@ export default defineConfig(() => {
     // preview.proxy defaults to this, so `vite preview` proxies too.
     server: {
       proxy: {
-        '/api': { target: apiTarget, changeOrigin: true },
-        '/ws': { target: apiTarget, changeOrigin: true, ws: true },
+        '/api': { target: apiTarget, changeOrigin: true, ws: true },
       },
     },
     plugins: [

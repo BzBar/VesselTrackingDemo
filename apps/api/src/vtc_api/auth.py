@@ -34,6 +34,7 @@ from sqlalchemy import Select, func, select
 from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.exceptions import HTTPException
+from starlette.requests import HTTPConnection
 
 from vtc_api.audit import audit
 from vtc_api.db import get_db
@@ -90,7 +91,7 @@ class LocalAuthProvider:
         return user
 
 
-def state(request: Request) -> tuple[Settings, Redis]:
+def state(request: HTTPConnection) -> tuple[Settings, Redis]:
     return request.app.state.settings, request.app.state.redis
 
 
@@ -109,7 +110,7 @@ async def save_session(
     return bool(await redis.set(key, value, ex=ex, xx=refresh, nx=not refresh))
 
 
-async def load_session(request: Request) -> tuple[str, dict[str, Any]] | None:
+async def load_session(request: HTTPConnection) -> tuple[str, dict[str, Any]] | None:
     """Valid session for the request cookie, with last-seen refreshed; None otherwise."""
     settings, redis = state(request)
     sid = request.cookies.get(SESSION_COOKIE)
@@ -204,8 +205,8 @@ def public() -> None:
     """Access marker for routes that need no session (rbac.check_routes)."""
 
 
-async def current_user(request: Request, db: Db) -> CurrentUser:
-    """Signed-in user; status and roles come from the DB on every request."""
+async def current_user(request: HTTPConnection, db: Db) -> CurrentUser:
+    """Signed-in user; status and roles come from the DB on every request (or WebSocket check)."""
     loaded = await load_session(request)
     if loaded is None:
         raise HTTPException(401, "Not authenticated")

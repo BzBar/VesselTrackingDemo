@@ -17,7 +17,7 @@ make dev               # FastAPI with reload on :8000 (env vars below) + web htt
 ```
 
 The web app (`apps/web`) is a standalone Vite SPA; everyone signs in first (accounts: `vtc-admin create-admin`,
-then the Users tab). In dev, Vite proxies `/api` and `/ws` to `API_PROXY_TARGET` (default `http://localhost:8000`).
+then the Users tab). In dev, Vite proxies `/api` (incl. the `/api/v1/ws` WebSocket) to `API_PROXY_TARGET` (default `http://localhost:8000`).
 Its typed API client is generated from the FastAPI OpenAPI: run `make gen-client` after changing a route or
 schema (CI fails when `apps/web/src/api/schema.d.ts` is stale).
 
@@ -115,7 +115,7 @@ make ps                # health of every service
 make logs              # follow logs; `make down` stops (volumes are kept)
 ```
 
-The proxy (Nginx) terminates TLS and routes `/` to `web`; `/api/v1/`, `/healthz`, `/readyz` and `/ws` to
+The proxy (Nginx) terminates TLS and routes `/` to `web`; `/api/v1/` (incl. the `/api/v1/ws` WebSocket), `/healthz` and `/readyz` to
 `fastapi`; any other `/api/*` path is 404 (the legacy Express server is retired).
 Clients outside `ALLOWED_CIDRS` get 403; Host names outside `ALLOWED_HOSTS` are dropped. The `worker` service runs
 the track adapters, reloads `data_sources` on `config.changed` and every 30 s, and purges expired alerts daily.

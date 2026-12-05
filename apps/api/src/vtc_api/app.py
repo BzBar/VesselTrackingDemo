@@ -1,6 +1,7 @@
 """FastAPI app factory (SPEC §5.3): health probes, JSON logs, HTTP hardening, uniform errors."""
 
 import asyncio
+import contextlib
 import functools
 import re
 import time
@@ -34,6 +35,7 @@ from vtc_api import (
     layers,
     rbac,
     sources,
+    tracks,
     users,
     weather,
 )
@@ -81,6 +83,8 @@ api_v1.include_router(bookmarks.router)
 api_v1.include_router(layers.router)
 api_v1.include_router(basemaps.router)
 api_v1.include_router(feeds.router)
+api_v1.include_router(tracks.router)
+api_v1.include_router(tracks.ws_router)
 
 
 def configure_logging() -> None:
@@ -257,7 +261,11 @@ def create_app(settings: Settings, probes: Mapping[str, Probe] | None = None) ->
         rbac.check_routes(app.routes)  # deny by default: refuse to start with an unmarked route
         # Full templates for AuditMiddleware: scope["route"] of an included route lacks the prefix.
         app.state.route_paths = {id(r.original_route): r.path for r in rbac.api_routes(app.routes)}
+        hub = asyncio.create_task(app.state.hub.run())
         yield
+        hub.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await hub
         await engine.dispose()
         await redis.aclose()
 
@@ -272,6 +280,7 @@ def create_app(settings: Settings, probes: Mapping[str, Probe] | None = None) ->
     app.state.settings = settings
     app.state.redis = redis
     app.state.db = async_sessionmaker(engine, expire_on_commit=False)
+    app.state.hub = tracks.Hub(redis)  # one tracks.delta subscriber per process (T-207)
     app.state.egress = EgressSettings()  # INTERNAL_ALLOWLIST also gates http config URLs
     app.state.fetch = functools.partial(safe_fetch, settings=app.state.egress)  # tests swap it
 

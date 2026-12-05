@@ -4,2899 +4,3091 @@
  */
 
 export interface paths {
-  '/api/v1/audit': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Audit */
+        get: operations["list_audit_api_v1_audit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** List Audit */
-    get: operations['list_audit_api_v1_audit_get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/audit/export.csv': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/audit/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Audit
+         * @description Newest first, at most EXPORT_MAX_ROWS rows (narrow the filters for older ones).
+         */
+        get: operations["export_audit_api_v1_audit_export_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /**
-     * Export Audit
-     * @description Newest first, at most EXPORT_MAX_ROWS rows (narrow the filters for older ones).
-     */
-    get: operations['export_audit_api_v1_audit_export_csv_get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/auth/csrf': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/auth/csrf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Csrf
+         * @description Token for the next state-changing request (pre-session for login).
+         */
+        get: operations["csrf_api_v1_auth_csrf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /**
-     * Csrf
-     * @description Token for the next state-changing request (pre-session for login).
-     */
-    get: operations['csrf_api_v1_auth_csrf_get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/auth/login': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Login */
+        post: operations["login_api_v1_auth_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /** Login */
-    post: operations['login_api_v1_auth_login_post'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/auth/logout': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Logout */
+        post: operations["logout_api_v1_auth_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /** Logout */
-    post: operations['logout_api_v1_auth_logout_post'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/auth/me': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Me */
+        get: operations["me_api_v1_auth_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Me */
-    get: operations['me_api_v1_auth_me_get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/basemaps': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/basemaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Basemaps */
+        get: operations["list_basemaps_api_v1_basemaps_get"];
+        put?: never;
+        /** Create Basemap */
+        post: operations["create_basemap_api_v1_basemaps_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** List Basemaps */
-    get: operations['list_basemaps_api_v1_basemaps_get'];
-    put?: never;
-    /** Create Basemap */
-    post: operations['create_basemap_api_v1_basemaps_post'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/basemaps/{basemap_id}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/basemaps/{basemap_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Basemap */
+        get: operations["get_basemap_api_v1_basemaps__basemap_id__get"];
+        /** Update Basemap */
+        put: operations["update_basemap_api_v1_basemaps__basemap_id__put"];
+        post?: never;
+        /** Delete Basemap */
+        delete: operations["delete_basemap_api_v1_basemaps__basemap_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Get Basemap */
-    get: operations['get_basemap_api_v1_basemaps__basemap_id__get'];
-    /** Update Basemap */
-    put: operations['update_basemap_api_v1_basemaps__basemap_id__put'];
-    post?: never;
-    /** Delete Basemap */
-    delete: operations['delete_basemap_api_v1_basemaps__basemap_id__delete'];
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/bookmarks': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/bookmarks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Bookmarks */
+        get: operations["list_bookmarks_api_v1_bookmarks_get"];
+        put?: never;
+        /** Create Bookmark */
+        post: operations["create_bookmark_api_v1_bookmarks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** List Bookmarks */
-    get: operations['list_bookmarks_api_v1_bookmarks_get'];
-    put?: never;
-    /** Create Bookmark */
-    post: operations['create_bookmark_api_v1_bookmarks_post'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/bookmarks/{bookmark_id}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/bookmarks/{bookmark_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Bookmark */
+        get: operations["get_bookmark_api_v1_bookmarks__bookmark_id__get"];
+        /** Update Bookmark */
+        put: operations["update_bookmark_api_v1_bookmarks__bookmark_id__put"];
+        post?: never;
+        /** Delete Bookmark */
+        delete: operations["delete_bookmark_api_v1_bookmarks__bookmark_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Get Bookmark */
-    get: operations['get_bookmark_api_v1_bookmarks__bookmark_id__get'];
-    /** Update Bookmark */
-    put: operations['update_bookmark_api_v1_bookmarks__bookmark_id__put'];
-    post?: never;
-    /** Delete Bookmark */
-    delete: operations['delete_bookmark_api_v1_bookmarks__bookmark_id__delete'];
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/config/public': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/config/public": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public Config
+         * @description Runtime config for the web app at boot (SPEC §5.10). Public: no secrets or URLs.
+         */
+        get: operations["public_config_api_v1_config_public_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /**
-     * Public Config
-     * @description Runtime config for the web app at boot (SPEC §5.10). Public: no secrets or URLs.
-     */
-    get: operations['public_config_api_v1_config_public_get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/feeds/demo-ais': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/feeds/demo-ais": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Demo Ais Feed */
+        get: operations["demo_ais_feed_api_v1_feeds_demo_ais_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Demo Ais Feed */
-    get: operations['demo_ais_feed_api_v1_feeds_demo_ais_get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/geofences': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/geofences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Geofences */
+        get: operations["list_geofences_api_v1_geofences_get"];
+        put?: never;
+        /** Create Geofence */
+        post: operations["create_geofence_api_v1_geofences_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** List Geofences */
-    get: operations['list_geofences_api_v1_geofences_get'];
-    put?: never;
-    /** Create Geofence */
-    post: operations['create_geofence_api_v1_geofences_post'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/geofences/import/shapefile': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/geofences/import/shapefile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Shapefile
+         * @description One geofence per polygon (web parser rules). All or nothing. Size capped by the 2 MB
+         *     request limit (HardeningMiddleware, proxy).
+         */
+        post: operations["import_shapefile_api_v1_geofences_import_shapefile_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /**
-     * Import Shapefile
-     * @description One geofence per polygon (web parser rules). All or nothing. Size capped by the 2 MB
-     *     request limit (HardeningMiddleware, proxy).
-     */
-    post: operations['import_shapefile_api_v1_geofences_import_shapefile_post'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/geofences/{geofence_id}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/geofences/{geofence_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Geofence */
+        get: operations["get_geofence_api_v1_geofences__geofence_id__get"];
+        /** Update Geofence */
+        put: operations["update_geofence_api_v1_geofences__geofence_id__put"];
+        post?: never;
+        /** Delete Geofence */
+        delete: operations["delete_geofence_api_v1_geofences__geofence_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Get Geofence */
-    get: operations['get_geofence_api_v1_geofences__geofence_id__get'];
-    /** Update Geofence */
-    put: operations['update_geofence_api_v1_geofences__geofence_id__put'];
-    post?: never;
-    /** Delete Geofence */
-    delete: operations['delete_geofence_api_v1_geofences__geofence_id__delete'];
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/gis/arcgis/feature': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/gis/arcgis/feature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Feature */
+        get: operations["feature_api_v1_gis_arcgis_feature_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Feature */
-    get: operations['feature_api_v1_gis_arcgis_feature_get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/gis/arcgis/probe': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/gis/arcgis/probe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Probe */
+        post: operations["probe_api_v1_gis_arcgis_probe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /** Probe */
-    post: operations['probe_api_v1_gis_arcgis_probe_post'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/gis/layers': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/gis/layers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Layers */
+        get: operations["list_layers_api_v1_gis_layers_get"];
+        put?: never;
+        /** Create Layer */
+        post: operations["create_layer_api_v1_gis_layers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** List Layers */
-    get: operations['list_layers_api_v1_gis_layers_get'];
-    put?: never;
-    /** Create Layer */
-    post: operations['create_layer_api_v1_gis_layers_post'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/gis/layers/{layer_id}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/gis/layers/{layer_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Layer */
+        get: operations["get_layer_api_v1_gis_layers__layer_id__get"];
+        /** Update Layer */
+        put: operations["update_layer_api_v1_gis_layers__layer_id__put"];
+        post?: never;
+        /** Delete Layer */
+        delete: operations["delete_layer_api_v1_gis_layers__layer_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Get Layer */
-    get: operations['get_layer_api_v1_gis_layers__layer_id__get'];
-    /** Update Layer */
-    put: operations['update_layer_api_v1_gis_layers__layer_id__put'];
-    post?: never;
-    /** Delete Layer */
-    delete: operations['delete_layer_api_v1_gis_layers__layer_id__delete'];
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/gis/layers/{layer_id}/features': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/gis/layers/{layer_id}/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Layer Features */
+        get: operations["layer_features_api_v1_gis_layers__layer_id__features_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Layer Features */
-    get: operations['layer_features_api_v1_gis_layers__layer_id__features_get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/sources': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Sources */
+        get: operations["list_sources_api_v1_sources_get"];
+        put?: never;
+        /** Create Source */
+        post: operations["create_source_api_v1_sources_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** List Sources */
-    get: operations['list_sources_api_v1_sources_get'];
-    put?: never;
-    /** Create Source */
-    post: operations['create_source_api_v1_sources_post'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/sources/{source_id}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/sources/{source_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Source */
+        get: operations["get_source_api_v1_sources__source_id__get"];
+        /** Replace Source */
+        put: operations["replace_source_api_v1_sources__source_id__put"];
+        post?: never;
+        /** Delete Source */
+        delete: operations["delete_source_api_v1_sources__source_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Get Source */
-    get: operations['get_source_api_v1_sources__source_id__get'];
-    /** Replace Source */
-    put: operations['replace_source_api_v1_sources__source_id__put'];
-    post?: never;
-    /** Delete Source */
-    delete: operations['delete_source_api_v1_sources__source_id__delete'];
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/sources/{source_id}/test': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/sources/{source_id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test Source */
+        post: operations["test_source_api_v1_sources__source_id__test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /** Test Source */
-    post: operations['test_source_api_v1_sources__source_id__test_post'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/sources/{source_id}/toggle': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/sources/{source_id}/toggle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Toggle Source */
+        post: operations["toggle_source_api_v1_sources__source_id__toggle_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /** Toggle Source */
-    post: operations['toggle_source_api_v1_sources__source_id__toggle_post'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/users': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/tracks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Tracks */
+        get: operations["list_tracks_api_v1_tracks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** List Users */
-    get: operations['list_users_api_v1_users_get'];
-    put?: never;
-    /** Create User */
-    post: operations['create_user_api_v1_users_post'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/users/{user_id}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/tracks/{track_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Track */
+        get: operations["get_track_api_v1_tracks__track_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    /** Update User */
-    patch: operations['update_user_api_v1_users__user_id__patch'];
-    trace?: never;
-  };
-  '/api/v1/users/{user_id}/erase': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Users */
+        get: operations["list_users_api_v1_users_get"];
+        put?: never;
+        /** Create User */
+        post: operations["create_user_api_v1_users_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /**
-     * Erase User
-     * @description PDPA erasure: pseudonymise the row and disable it. Audit rows keep the bare id.
-     */
-    post: operations['erase_user_api_v1_users__user_id__erase_post'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/users/{user_id}/roles': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/users/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update User */
+        patch: operations["update_user_api_v1_users__user_id__patch"];
+        trace?: never;
     };
-    get?: never;
-    /** Replace Roles */
-    put: operations['replace_roles_api_v1_users__user_id__roles_put'];
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/weather/marine': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/users/{user_id}/erase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Erase User
+         * @description PDPA erasure: pseudonymise the row and disable it. Audit rows keep the bare id.
+         */
+        post: operations["erase_user_api_v1_users__user_id__erase_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Marine */
-    get: operations['marine_api_v1_weather_marine_get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/weather/radar': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/users/{user_id}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace Roles */
+        put: operations["replace_roles_api_v1_users__user_id__roles_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Radar */
-    get: operations['radar_api_v1_weather_radar_get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/weather/wind': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/v1/weather/marine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Marine */
+        get: operations["marine_api_v1_weather_marine_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Wind */
-    get: operations['wind_api_v1_weather_wind_get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
+    "/api/v1/weather/radar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Radar */
+        get: operations["radar_api_v1_weather_radar_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/weather/wind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Wind */
+        get: operations["wind_api_v1_weather_wind_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
-  schemas: {
-    /** Attribution */
-    Attribution: {
-      /** Text */
-      text: string;
-      /** Url */
-      url: string;
+    schemas: {
+        /** Attribution */
+        Attribution: {
+            /** Text */
+            text: string;
+            /** Url */
+            url: string;
+        };
+        /** AuditOut */
+        AuditOut: {
+            /** Action */
+            action: string;
+            /** After */
+            after: {
+                [key: string]: unknown;
+            } | null;
+            /** Before */
+            before: {
+                [key: string]: unknown;
+            } | null;
+            /** Entity */
+            entity: string;
+            /** Entity Id */
+            entity_id: string | null;
+            /** Id */
+            id: number;
+            /** Ip */
+            ip: string | null;
+            /** Request Id */
+            request_id: string | null;
+            /**
+             * Ts
+             * Format: date-time
+             */
+            ts: string;
+            /** User Agent */
+            user_agent: string | null;
+            /** User Id */
+            user_id: string | null;
+        };
+        /** AuditPage */
+        AuditPage: {
+            /** Items */
+            items: components["schemas"]["AuditOut"][];
+            /** Next Before Id */
+            next_before_id: number | null;
+        };
+        /** BasemapIn */
+        BasemapIn: {
+            /**
+             * Attribution
+             * @default
+             */
+            attribution: string;
+            /**
+             * Is Default
+             * @default false
+             */
+            is_default: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "arcgis_mapserver" | "xyz";
+            /** Label */
+            label: string;
+            /** Theme */
+            theme?: ("light" | "dark") | null;
+            /** Url */
+            url: string;
+        };
+        /** BasemapOut */
+        BasemapOut: {
+            /**
+             * Attribution
+             * @default
+             */
+            attribution: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Is Default
+             * @default false
+             */
+            is_default: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "arcgis_mapserver" | "xyz";
+            /** Label */
+            label: string;
+            /** Theme */
+            theme?: ("light" | "dark") | null;
+            /** Url */
+            url: string;
+        };
+        /** Body_import_shapefile_api_v1_geofences_import_shapefile_post */
+        Body_import_shapefile_api_v1_geofences_import_shapefile_post: {
+            /**
+             * Color
+             * @default #06B6D4
+             */
+            color: string;
+            /**
+             * File
+             * Format: binary
+             * @description Zipped .shp (+ .shx/.dbf/.prj)
+             */
+            file: string;
+        };
+        /** BookmarkIn */
+        BookmarkIn: {
+            /** Center */
+            center: [
+                number,
+                number
+            ];
+            /** Label */
+            label: string;
+            /**
+             * Shared
+             * @default false
+             */
+            shared: boolean;
+            /** Zoom */
+            zoom: number;
+        };
+        /** BookmarkOut */
+        BookmarkOut: {
+            /** Center */
+            center: [
+                number,
+                number
+            ];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Shared */
+            shared: boolean;
+            /** Zoom */
+            zoom: number;
+        };
+        /** Bounds */
+        Bounds: {
+            /** Latmax */
+            latMax: number;
+            /** Latmin */
+            latMin: number;
+            /** Lonmax */
+            lonMax: number;
+            /** Lonmin */
+            lonMin: number;
+        };
+        /** CircleGeometry */
+        CircleGeometry: {
+            /** Center */
+            center: [
+                number,
+                number
+            ];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "circle";
+            /** Radiusnm */
+            radiusNm: number;
+        };
+        /** CollectionOut */
+        CollectionOut: {
+            /** Features */
+            features: components["schemas"]["FeatureOut"][];
+            /**
+             * Type
+             * @default FeatureCollection
+             * @constant
+             */
+            type: "FeatureCollection";
+        };
+        /** Extent */
+        Extent: {
+            spatialReference?: components["schemas"]["SpatialRef"] | null;
+            /** Xmax */
+            xmax: number;
+            /** Xmin */
+            xmin: number;
+            /** Ymax */
+            ymax: number;
+            /** Ymin */
+            ymin: number;
+        };
+        /** Feature */
+        Feature: {
+            /** Geometry */
+            geometry: (components["schemas"]["Point"] | components["schemas"]["MultiPoint"] | components["schemas"]["LineString"] | components["schemas"]["MultiLineString"] | components["schemas"]["Polygon"] | components["schemas"]["MultiPolygon"]) | null;
+            /** Id */
+            id?: number | string | null;
+            /** Properties */
+            properties?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Type
+             * @constant
+             */
+            type: "Feature";
+        };
+        /** FeatureCollection */
+        FeatureCollection: {
+            /** Features */
+            features: components["schemas"]["Feature"][];
+            /** Properties */
+            properties?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Type
+             * @constant
+             */
+            type: "FeatureCollection";
+        };
+        /** FeatureOut */
+        FeatureOut: {
+            /** Geometry */
+            geometry: (components["schemas"]["Point"] | components["schemas"]["MultiPoint"] | components["schemas"]["LineString"] | components["schemas"]["MultiLineString"] | components["schemas"]["Polygon"] | components["schemas"]["MultiPolygon"]) | null;
+            /** Id */
+            id: number | string | null;
+            /** Properties */
+            properties: {
+                [key: string]: string | number | boolean | null;
+            };
+            /**
+             * Type
+             * @default Feature
+             * @constant
+             */
+            type: "Feature";
+        };
+        /** FeatureResult */
+        FeatureResult: {
+            geojson: components["schemas"]["CollectionOut"];
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            /** Truncated */
+            truncated: boolean;
+        };
+        /** GeofenceIn */
+        GeofenceIn: {
+            /** Color */
+            color: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Geometry */
+            geometry: components["schemas"]["PolygonGeometry"] | components["schemas"]["CircleGeometry"];
+            /** Maxloiterminutes */
+            maxLoiterMinutes?: number | null;
+            /** Maxspeedkts */
+            maxSpeedKts?: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Ruletype
+             * @enum {string}
+             */
+            ruleType: "exclusion_breach" | "entry_exit" | "speed_limit" | "loiter_limit";
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "critical" | "warning" | "info";
+            /**
+             * Source
+             * @default drawn
+             * @enum {string}
+             */
+            source: "preset" | "drawn" | "shapefile";
+            /**
+             * Targetmode
+             * @default all
+             * @enum {string}
+             */
+            targetMode: "all" | "by_type" | "by_group" | "by_asset_list";
+            /** Targetvalues */
+            targetValues?: string[];
+        };
+        /** GeofenceZone */
+        GeofenceZone: {
+            /** Color */
+            color: string;
+            /** Description */
+            description: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Geometry */
+            geometry: components["schemas"]["PolygonGeometry"] | components["schemas"]["CircleGeometry"];
+            /** Id */
+            id: string;
+            /** Maxloiterminutes */
+            maxLoiterMinutes?: number | null;
+            /** Maxspeedkts */
+            maxSpeedKts?: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Ruletype
+             * @enum {string}
+             */
+            ruleType: "exclusion_breach" | "entry_exit" | "speed_limit" | "loiter_limit";
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "critical" | "warning" | "info";
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "preset" | "drawn" | "shapefile";
+            /**
+             * Targetmode
+             * @enum {string}
+             */
+            targetMode: "all" | "by_type" | "by_group" | "by_asset_list";
+            /** Targetvalues */
+            targetValues: string[];
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
+        /** LayerIn */
+        LayerIn: {
+            geojson?: components["schemas"]["FeatureCollection"] | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "shapefile" | "arcgis_mapserver" | "arcgis_featureserver";
+            /** Name */
+            name: string;
+            /** Service Url */
+            service_url?: string | null;
+            /** Style */
+            style?: {
+                [key: string]: string | number | boolean | null;
+            };
+            /**
+             * Visible Default
+             * @default true
+             */
+            visible_default: boolean;
+        };
+        /** LayerOut */
+        LayerOut: {
+            /** Feature Count */
+            feature_count: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Service Url */
+            service_url: string | null;
+            /** Style */
+            style: {
+                [key: string]: string | number | boolean | null;
+            };
+            /** Visible Default */
+            visible_default: boolean;
+        };
+        /** LayerRef */
+        LayerRef: {
+            /** Id */
+            id: number;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+        };
+        /** LineString */
+        LineString: {
+            /** Coordinates */
+            coordinates: number[][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "LineString";
+        };
+        /** LoginBody */
+        LoginBody: {
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
+        };
+        /** Marine */
+        Marine: {
+            /** Fetchedat */
+            fetchedAt: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "open-meteo-marine-live" | "fallback-sea-state";
+            /** Stations */
+            stations: components["schemas"]["MarineStation"][];
+        };
+        /** MarineStation */
+        MarineStation: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "buoy";
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Name */
+            name: string;
+            /** Seatempc */
+            seaTempC: number;
+            /** Sourcealias */
+            sourceAlias: string;
+            /** Summary */
+            summary: string;
+            /** Swellheightm */
+            swellHeightM: number;
+            /** Wavedirdeg */
+            waveDirDeg: number;
+            /** Waveheightm */
+            waveHeightM: number;
+            /** Waveperiods */
+            wavePeriodS: number;
+            /** Windwaveheightm */
+            windWaveHeightM: number;
+        };
+        /** Me */
+        Me: {
+            /** Display Name */
+            display_name: string;
+            /** Email */
+            email: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Roles */
+            roles: string[];
+        };
+        /** MeOut */
+        MeOut: {
+            /** Display Name */
+            display_name: string;
+            /** Email */
+            email: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Permissions */
+            permissions: string[];
+            /** Roles */
+            roles: string[];
+        };
+        /** MultiLineString */
+        MultiLineString: {
+            /** Coordinates */
+            coordinates: number[][][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "MultiLineString";
+        };
+        /** MultiPoint */
+        MultiPoint: {
+            /** Coordinates */
+            coordinates: number[][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "MultiPoint";
+        };
+        /** MultiPolygon */
+        MultiPolygon: {
+            /** Coordinates */
+            coordinates: number[][][][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "MultiPolygon";
+        };
+        /**
+         * NormalizedTrack
+         * @description One position report from any adapter (SPEC §6.3).
+         */
+        NormalizedTrack: {
+            /** Altitude Ft */
+            altitude_ft?: number | null;
+            /** Callsign */
+            callsign?: string | null;
+            /** Destination */
+            destination?: string | null;
+            /**
+             * Domain
+             * @enum {string}
+             */
+            domain: "vessel" | "helicopter";
+            /** Heading Deg */
+            heading_deg?: number | null;
+            /** Identifier */
+            identifier: string;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Name */
+            name?: string | null;
+            /** Nav Status */
+            nav_status?: string | null;
+            /** Source Id */
+            source_id: string;
+            /** Speed Kts */
+            speed_kts?: number | null;
+            /**
+             * Ts
+             * Format: date-time
+             */
+            ts: string;
+        };
+        /** Page[BasemapOut] */
+        Page_BasemapOut_: {
+            /** Items */
+            items: components["schemas"]["BasemapOut"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** Page[BookmarkOut] */
+        Page_BookmarkOut_: {
+            /** Items */
+            items: components["schemas"]["BookmarkOut"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** Page[GeofenceZone] */
+        Page_GeofenceZone_: {
+            /** Items */
+            items: components["schemas"]["GeofenceZone"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** Page[LayerOut] */
+        Page_LayerOut_: {
+            /** Items */
+            items: components["schemas"]["LayerOut"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** Page[SourceOut] */
+        Page_SourceOut_: {
+            /** Items */
+            items: components["schemas"]["SourceOut"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** Point */
+        Point: {
+            /** Coordinates */
+            coordinates: number[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "Point";
+        };
+        /** Polygon */
+        Polygon: {
+            /** Coordinates */
+            coordinates: number[][][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "Polygon";
+        };
+        /** PolygonGeometry */
+        PolygonGeometry: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "polygon";
+            /** Rings */
+            rings: [
+                number,
+                number
+            ][][];
+        };
+        /** ProbeBody */
+        ProbeBody: {
+            /** Url */
+            url: string;
+        };
+        /** ProbeOut */
+        ProbeOut: {
+            /** Capabilities */
+            capabilities: string;
+            /** Description */
+            description: string;
+            extent: components["schemas"]["Extent"] | null;
+            /** Layers */
+            layers: components["schemas"]["LayerRef"][];
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            /** Servicename */
+            serviceName: string;
+            spatialReference: components["schemas"]["SpatialRef"] | null;
+            /** Tileinfo */
+            tileInfo: boolean;
+        };
+        /** Radar */
+        Radar: {
+            /** Available */
+            available: boolean;
+            /** Fetchedat */
+            fetchedAt: string;
+            /** Frametime */
+            frameTime?: number;
+            /** Tileurl */
+            tileUrl: string | null;
+        };
+        /** RolesBody */
+        RolesBody: {
+            /** Roles */
+            roles: ("viewer" | "dispatcher" | "gis_admin" | "system_admin")[];
+        };
+        /** SourceIn */
+        SourceIn: {
+            /**
+             * Adapter Kind
+             * @enum {string}
+             */
+            adapter_kind: "commercial_ais" | "commercial_adsb" | "ais_nmea" | "adsb_sbs" | "opensky" | "adsb_v2" | "simulator" | "custom_json";
+            /** Alias */
+            alias: string;
+            /** Config */
+            config?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Domain
+             * @enum {string}
+             */
+            domain: "vessel" | "helicopter";
+            /**
+             * Enabled
+             * @default false
+             */
+            enabled: boolean;
+            /** Endpoint Url */
+            endpoint_url?: string | null;
+            /** Poll Interval S */
+            poll_interval_s?: number | null;
+            /**
+             * Priority
+             * @default 0
+             */
+            priority: number;
+            /** Secret */
+            secret?: string | null;
+        };
+        /** SourceOut */
+        SourceOut: {
+            /** Adapter Kind */
+            adapter_kind: string;
+            /** Alias */
+            alias: string;
+            attribution: components["schemas"]["Attribution"] | null;
+            /** Config */
+            config: {
+                [key: string]: unknown;
+            };
+            /** Domain */
+            domain: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Endpoint Url */
+            endpoint_url: string | null;
+            /** Has Secret */
+            has_secret: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Error */
+            last_error: string | null;
+            /** Last Ok At */
+            last_ok_at: string | null;
+            /** Poll Interval S */
+            poll_interval_s: number | null;
+            /** Priority */
+            priority: number;
+        };
+        /** SourceTestResult */
+        SourceTestResult: {
+            /** Adaptertype */
+            adapterType: string;
+            /** Count */
+            count: number;
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            /** Sample */
+            sample: components["schemas"]["NormalizedTrack"][];
+        };
+        /** SpatialRef */
+        SpatialRef: {
+            /** Latestwkid */
+            latestWkid?: number | null;
+            /** Wkid */
+            wkid?: number | null;
+        };
+        /** Track */
+        Track: {
+            /** Altitude Ft */
+            altitude_ft?: number | null;
+            /** Callsign */
+            callsign?: string | null;
+            /** Destination */
+            destination?: string | null;
+            /**
+             * Domain
+             * @enum {string}
+             */
+            domain: "vessel" | "helicopter";
+            /** Heading Deg */
+            heading_deg?: number | null;
+            /** Id */
+            id: string;
+            /** Identifier */
+            identifier: string;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Name */
+            name?: string | null;
+            /** Nav Status */
+            nav_status?: string | null;
+            /** Source Id */
+            source_id?: string | null;
+            /** Speed Kts */
+            speed_kts?: number | null;
+            /**
+             * Stale
+             * @default false
+             */
+            stale: boolean;
+            /**
+             * Ts
+             * @description Report time, epoch ms
+             */
+            ts: number;
+        };
+        /** TrackDetail */
+        TrackDetail: {
+            /** Altitude Ft */
+            altitude_ft?: number | null;
+            /** Callsign */
+            callsign?: string | null;
+            /** Destination */
+            destination?: string | null;
+            /**
+             * Domain
+             * @enum {string}
+             */
+            domain: "vessel" | "helicopter";
+            /** Heading Deg */
+            heading_deg?: number | null;
+            /** Id */
+            id: string;
+            /** Identifier */
+            identifier: string;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Name */
+            name?: string | null;
+            /** Nav Status */
+            nav_status?: string | null;
+            /** Source Id */
+            source_id?: string | null;
+            /** Speed Kts */
+            speed_kts?: number | null;
+            /**
+             * Stale
+             * @default false
+             */
+            stale: boolean;
+            /**
+             * Trail
+             * @description Newest first, up to 30 minutes
+             */
+            trail: components["schemas"]["TrailPoint"][];
+            /**
+             * Ts
+             * @description Report time, epoch ms
+             */
+            ts: number;
+        };
+        /** TrackList */
+        TrackList: {
+            /** Tracks */
+            tracks: components["schemas"]["Track"][];
+            /**
+             * Truncated
+             * @description More than 5000 tracks matched
+             */
+            truncated: boolean;
+        };
+        /** TrailPoint */
+        TrailPoint: {
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Ts */
+            ts: number;
+        };
+        /** UserCreate */
+        UserCreate: {
+            /** Display Name */
+            display_name: string;
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
+            /** Roles */
+            roles?: ("viewer" | "dispatcher" | "gis_admin" | "system_admin")[];
+        };
+        /** UserOut */
+        UserOut: {
+            /** Auth Provider */
+            auth_provider: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Display Name */
+            display_name: string;
+            /** Email */
+            email: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Login At */
+            last_login_at: string | null;
+            /** Roles */
+            roles: string[];
+            /** Status */
+            status: string;
+        };
+        /** UserPage */
+        UserPage: {
+            /** Items */
+            items: components["schemas"]["UserOut"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** UserUpdate */
+        UserUpdate: {
+            /** Display Name */
+            display_name?: string | null;
+            /** Status */
+            status?: ("active" | "disabled") | null;
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Context */
+            ctx?: Record<string, never>;
+            /** Input */
+            input?: unknown;
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+        };
+        /** WindGrid */
+        WindGrid: {
+            bounds: components["schemas"]["Bounds"];
+            /** Cols */
+            cols: number;
+            /** Fetchedat */
+            fetchedAt: string;
+            /** Points */
+            points: components["schemas"]["WindPoint"][];
+            /** Rows */
+            rows: number;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "open-meteo-live" | "fallback-monsoon";
+        };
+        /** WindPoint */
+        WindPoint: {
+            /** Dir10Mdeg */
+            dir10mDeg: number;
+            /** Dir80Mdeg */
+            dir80mDeg: number;
+            /** Gust10Mkts */
+            gust10mKts: number;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Speed10Mkts */
+            speed10mKts: number;
+            /** Speed80Mkts */
+            speed80mKts: number;
+        };
     };
-    /** AuditOut */
-    AuditOut: {
-      /** Action */
-      action: string;
-      /** After */
-      after: {
-        [key: string]: unknown;
-      } | null;
-      /** Before */
-      before: {
-        [key: string]: unknown;
-      } | null;
-      /** Entity */
-      entity: string;
-      /** Entity Id */
-      entity_id: string | null;
-      /** Id */
-      id: number;
-      /** Ip */
-      ip: string | null;
-      /** Request Id */
-      request_id: string | null;
-      /**
-       * Ts
-       * Format: date-time
-       */
-      ts: string;
-      /** User Agent */
-      user_agent: string | null;
-      /** User Id */
-      user_id: string | null;
-    };
-    /** AuditPage */
-    AuditPage: {
-      /** Items */
-      items: components['schemas']['AuditOut'][];
-      /** Next Before Id */
-      next_before_id: number | null;
-    };
-    /** BasemapIn */
-    BasemapIn: {
-      /**
-       * Attribution
-       * @default
-       */
-      attribution: string;
-      /**
-       * Is Default
-       * @default false
-       */
-      is_default: boolean;
-      /**
-       * Kind
-       * @enum {string}
-       */
-      kind: 'arcgis_mapserver' | 'xyz';
-      /** Label */
-      label: string;
-      /** Theme */
-      theme?: ('light' | 'dark') | null;
-      /** Url */
-      url: string;
-    };
-    /** BasemapOut */
-    BasemapOut: {
-      /**
-       * Attribution
-       * @default
-       */
-      attribution: string;
-      /**
-       * Id
-       * Format: uuid
-       */
-      id: string;
-      /**
-       * Is Default
-       * @default false
-       */
-      is_default: boolean;
-      /**
-       * Kind
-       * @enum {string}
-       */
-      kind: 'arcgis_mapserver' | 'xyz';
-      /** Label */
-      label: string;
-      /** Theme */
-      theme?: ('light' | 'dark') | null;
-      /** Url */
-      url: string;
-    };
-    /** Body_import_shapefile_api_v1_geofences_import_shapefile_post */
-    Body_import_shapefile_api_v1_geofences_import_shapefile_post: {
-      /**
-       * Color
-       * @default #06B6D4
-       */
-      color: string;
-      /**
-       * File
-       * Format: binary
-       * @description Zipped .shp (+ .shx/.dbf/.prj)
-       */
-      file: string;
-    };
-    /** BookmarkIn */
-    BookmarkIn: {
-      /** Center */
-      center: [number, number];
-      /** Label */
-      label: string;
-      /**
-       * Shared
-       * @default false
-       */
-      shared: boolean;
-      /** Zoom */
-      zoom: number;
-    };
-    /** BookmarkOut */
-    BookmarkOut: {
-      /** Center */
-      center: [number, number];
-      /**
-       * Id
-       * Format: uuid
-       */
-      id: string;
-      /** Label */
-      label: string;
-      /** Shared */
-      shared: boolean;
-      /** Zoom */
-      zoom: number;
-    };
-    /** Bounds */
-    Bounds: {
-      /** Latmax */
-      latMax: number;
-      /** Latmin */
-      latMin: number;
-      /** Lonmax */
-      lonMax: number;
-      /** Lonmin */
-      lonMin: number;
-    };
-    /** CircleGeometry */
-    CircleGeometry: {
-      /** Center */
-      center: [number, number];
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      kind: 'circle';
-      /** Radiusnm */
-      radiusNm: number;
-    };
-    /** CollectionOut */
-    CollectionOut: {
-      /** Features */
-      features: components['schemas']['FeatureOut'][];
-      /**
-       * Type
-       * @default FeatureCollection
-       * @constant
-       */
-      type: 'FeatureCollection';
-    };
-    /** Extent */
-    Extent: {
-      spatialReference?: components['schemas']['SpatialRef'] | null;
-      /** Xmax */
-      xmax: number;
-      /** Xmin */
-      xmin: number;
-      /** Ymax */
-      ymax: number;
-      /** Ymin */
-      ymin: number;
-    };
-    /** Feature */
-    Feature: {
-      /** Geometry */
-      geometry:
-        | (
-            | components['schemas']['Point']
-            | components['schemas']['MultiPoint']
-            | components['schemas']['LineString']
-            | components['schemas']['MultiLineString']
-            | components['schemas']['Polygon']
-            | components['schemas']['MultiPolygon']
-          )
-        | null;
-      /** Id */
-      id?: number | string | null;
-      /** Properties */
-      properties?: {
-        [key: string]: unknown;
-      } | null;
-      /**
-       * Type
-       * @constant
-       */
-      type: 'Feature';
-    };
-    /** FeatureCollection */
-    FeatureCollection: {
-      /** Features */
-      features: components['schemas']['Feature'][];
-      /** Properties */
-      properties?: {
-        [key: string]: unknown;
-      } | null;
-      /**
-       * Type
-       * @constant
-       */
-      type: 'FeatureCollection';
-    };
-    /** FeatureOut */
-    FeatureOut: {
-      /** Geometry */
-      geometry:
-        | (
-            | components['schemas']['Point']
-            | components['schemas']['MultiPoint']
-            | components['schemas']['LineString']
-            | components['schemas']['MultiLineString']
-            | components['schemas']['Polygon']
-            | components['schemas']['MultiPolygon']
-          )
-        | null;
-      /** Id */
-      id: number | string | null;
-      /** Properties */
-      properties: {
-        [key: string]: string | number | boolean | null;
-      };
-      /**
-       * Type
-       * @default Feature
-       * @constant
-       */
-      type: 'Feature';
-    };
-    /** FeatureResult */
-    FeatureResult: {
-      geojson: components['schemas']['CollectionOut'];
-      /**
-       * Ok
-       * @default true
-       * @constant
-       */
-      ok: true;
-      /** Truncated */
-      truncated: boolean;
-    };
-    /** GeofenceIn */
-    GeofenceIn: {
-      /** Color */
-      color: string;
-      /**
-       * Description
-       * @default
-       */
-      description: string;
-      /**
-       * Enabled
-       * @default true
-       */
-      enabled: boolean;
-      /** Geometry */
-      geometry: components['schemas']['PolygonGeometry'] | components['schemas']['CircleGeometry'];
-      /** Maxloiterminutes */
-      maxLoiterMinutes?: number | null;
-      /** Maxspeedkts */
-      maxSpeedKts?: number | null;
-      /** Name */
-      name: string;
-      /**
-       * Ruletype
-       * @enum {string}
-       */
-      ruleType: 'exclusion_breach' | 'entry_exit' | 'speed_limit' | 'loiter_limit';
-      /**
-       * Severity
-       * @enum {string}
-       */
-      severity: 'critical' | 'warning' | 'info';
-      /**
-       * Source
-       * @default drawn
-       * @enum {string}
-       */
-      source: 'preset' | 'drawn' | 'shapefile';
-      /**
-       * Targetmode
-       * @default all
-       * @enum {string}
-       */
-      targetMode: 'all' | 'by_type' | 'by_group' | 'by_asset_list';
-      /** Targetvalues */
-      targetValues?: string[];
-    };
-    /** GeofenceZone */
-    GeofenceZone: {
-      /** Color */
-      color: string;
-      /** Description */
-      description: string;
-      /** Enabled */
-      enabled: boolean;
-      /** Geometry */
-      geometry: components['schemas']['PolygonGeometry'] | components['schemas']['CircleGeometry'];
-      /** Id */
-      id: string;
-      /** Maxloiterminutes */
-      maxLoiterMinutes?: number | null;
-      /** Maxspeedkts */
-      maxSpeedKts?: number | null;
-      /** Name */
-      name: string;
-      /**
-       * Ruletype
-       * @enum {string}
-       */
-      ruleType: 'exclusion_breach' | 'entry_exit' | 'speed_limit' | 'loiter_limit';
-      /**
-       * Severity
-       * @enum {string}
-       */
-      severity: 'critical' | 'warning' | 'info';
-      /**
-       * Source
-       * @enum {string}
-       */
-      source: 'preset' | 'drawn' | 'shapefile';
-      /**
-       * Targetmode
-       * @enum {string}
-       */
-      targetMode: 'all' | 'by_type' | 'by_group' | 'by_asset_list';
-      /** Targetvalues */
-      targetValues: string[];
-    };
-    /** HTTPValidationError */
-    HTTPValidationError: {
-      /** Detail */
-      detail?: components['schemas']['ValidationError'][];
-    };
-    /** LayerIn */
-    LayerIn: {
-      geojson?: components['schemas']['FeatureCollection'] | null;
-      /**
-       * Kind
-       * @enum {string}
-       */
-      kind: 'shapefile' | 'arcgis_mapserver' | 'arcgis_featureserver';
-      /** Name */
-      name: string;
-      /** Service Url */
-      service_url?: string | null;
-      /** Style */
-      style?: {
-        [key: string]: string | number | boolean | null;
-      };
-      /**
-       * Visible Default
-       * @default true
-       */
-      visible_default: boolean;
-    };
-    /** LayerOut */
-    LayerOut: {
-      /** Feature Count */
-      feature_count: number;
-      /**
-       * Id
-       * Format: uuid
-       */
-      id: string;
-      /** Kind */
-      kind: string;
-      /** Name */
-      name: string;
-      /** Service Url */
-      service_url: string | null;
-      /** Style */
-      style: {
-        [key: string]: string | number | boolean | null;
-      };
-      /** Visible Default */
-      visible_default: boolean;
-    };
-    /** LayerRef */
-    LayerRef: {
-      /** Id */
-      id: number;
-      /**
-       * Name
-       * @default
-       */
-      name: string;
-    };
-    /** LineString */
-    LineString: {
-      /** Coordinates */
-      coordinates: number[][];
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      type: 'LineString';
-    };
-    /** LoginBody */
-    LoginBody: {
-      /** Email */
-      email: string;
-      /** Password */
-      password: string;
-    };
-    /** Marine */
-    Marine: {
-      /** Fetchedat */
-      fetchedAt: string;
-      /**
-       * Source
-       * @enum {string}
-       */
-      source: 'open-meteo-marine-live' | 'fallback-sea-state';
-      /** Stations */
-      stations: components['schemas']['MarineStation'][];
-    };
-    /** MarineStation */
-    MarineStation: {
-      /** Id */
-      id: string;
-      /**
-       * Kind
-       * @constant
-       */
-      kind: 'buoy';
-      /** Lat */
-      lat: number;
-      /** Lon */
-      lon: number;
-      /** Name */
-      name: string;
-      /** Seatempc */
-      seaTempC: number;
-      /** Sourcealias */
-      sourceAlias: string;
-      /** Summary */
-      summary: string;
-      /** Swellheightm */
-      swellHeightM: number;
-      /** Wavedirdeg */
-      waveDirDeg: number;
-      /** Waveheightm */
-      waveHeightM: number;
-      /** Waveperiods */
-      wavePeriodS: number;
-      /** Windwaveheightm */
-      windWaveHeightM: number;
-    };
-    /** Me */
-    Me: {
-      /** Display Name */
-      display_name: string;
-      /** Email */
-      email: string;
-      /**
-       * Id
-       * Format: uuid
-       */
-      id: string;
-      /** Roles */
-      roles: string[];
-    };
-    /** MeOut */
-    MeOut: {
-      /** Display Name */
-      display_name: string;
-      /** Email */
-      email: string;
-      /**
-       * Id
-       * Format: uuid
-       */
-      id: string;
-      /** Permissions */
-      permissions: string[];
-      /** Roles */
-      roles: string[];
-    };
-    /** MultiLineString */
-    MultiLineString: {
-      /** Coordinates */
-      coordinates: number[][][];
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      type: 'MultiLineString';
-    };
-    /** MultiPoint */
-    MultiPoint: {
-      /** Coordinates */
-      coordinates: number[][];
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      type: 'MultiPoint';
-    };
-    /** MultiPolygon */
-    MultiPolygon: {
-      /** Coordinates */
-      coordinates: number[][][][];
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      type: 'MultiPolygon';
-    };
-    /**
-     * NormalizedTrack
-     * @description One position report from any adapter (SPEC §6.3).
-     */
-    NormalizedTrack: {
-      /** Altitude Ft */
-      altitude_ft?: number | null;
-      /** Callsign */
-      callsign?: string | null;
-      /** Destination */
-      destination?: string | null;
-      /**
-       * Domain
-       * @enum {string}
-       */
-      domain: 'vessel' | 'helicopter';
-      /** Heading Deg */
-      heading_deg?: number | null;
-      /** Identifier */
-      identifier: string;
-      /** Lat */
-      lat: number;
-      /** Lon */
-      lon: number;
-      /** Name */
-      name?: string | null;
-      /** Nav Status */
-      nav_status?: string | null;
-      /** Source Id */
-      source_id: string;
-      /** Speed Kts */
-      speed_kts?: number | null;
-      /**
-       * Ts
-       * Format: date-time
-       */
-      ts: string;
-    };
-    /** Page[BasemapOut] */
-    Page_BasemapOut_: {
-      /** Items */
-      items: components['schemas']['BasemapOut'][];
-      /** Limit */
-      limit: number;
-      /** Offset */
-      offset: number;
-      /** Total */
-      total: number;
-    };
-    /** Page[BookmarkOut] */
-    Page_BookmarkOut_: {
-      /** Items */
-      items: components['schemas']['BookmarkOut'][];
-      /** Limit */
-      limit: number;
-      /** Offset */
-      offset: number;
-      /** Total */
-      total: number;
-    };
-    /** Page[GeofenceZone] */
-    Page_GeofenceZone_: {
-      /** Items */
-      items: components['schemas']['GeofenceZone'][];
-      /** Limit */
-      limit: number;
-      /** Offset */
-      offset: number;
-      /** Total */
-      total: number;
-    };
-    /** Page[LayerOut] */
-    Page_LayerOut_: {
-      /** Items */
-      items: components['schemas']['LayerOut'][];
-      /** Limit */
-      limit: number;
-      /** Offset */
-      offset: number;
-      /** Total */
-      total: number;
-    };
-    /** Page[SourceOut] */
-    Page_SourceOut_: {
-      /** Items */
-      items: components['schemas']['SourceOut'][];
-      /** Limit */
-      limit: number;
-      /** Offset */
-      offset: number;
-      /** Total */
-      total: number;
-    };
-    /** Point */
-    Point: {
-      /** Coordinates */
-      coordinates: number[];
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      type: 'Point';
-    };
-    /** Polygon */
-    Polygon: {
-      /** Coordinates */
-      coordinates: number[][][];
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      type: 'Polygon';
-    };
-    /** PolygonGeometry */
-    PolygonGeometry: {
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      kind: 'polygon';
-      /** Rings */
-      rings: [number, number][][];
-    };
-    /** ProbeBody */
-    ProbeBody: {
-      /** Url */
-      url: string;
-    };
-    /** ProbeOut */
-    ProbeOut: {
-      /** Capabilities */
-      capabilities: string;
-      /** Description */
-      description: string;
-      extent: components['schemas']['Extent'] | null;
-      /** Layers */
-      layers: components['schemas']['LayerRef'][];
-      /**
-       * Ok
-       * @default true
-       * @constant
-       */
-      ok: true;
-      /** Servicename */
-      serviceName: string;
-      spatialReference: components['schemas']['SpatialRef'] | null;
-      /** Tileinfo */
-      tileInfo: boolean;
-    };
-    /** Radar */
-    Radar: {
-      /** Available */
-      available: boolean;
-      /** Fetchedat */
-      fetchedAt: string;
-      /** Frametime */
-      frameTime?: number;
-      /** Tileurl */
-      tileUrl: string | null;
-    };
-    /** RolesBody */
-    RolesBody: {
-      /** Roles */
-      roles: ('viewer' | 'dispatcher' | 'gis_admin' | 'system_admin')[];
-    };
-    /** SourceIn */
-    SourceIn: {
-      /**
-       * Adapter Kind
-       * @enum {string}
-       */
-      adapter_kind:
-        | 'commercial_ais'
-        | 'commercial_adsb'
-        | 'ais_nmea'
-        | 'adsb_sbs'
-        | 'opensky'
-        | 'adsb_v2'
-        | 'simulator'
-        | 'custom_json';
-      /** Alias */
-      alias: string;
-      /** Config */
-      config?: {
-        [key: string]: unknown;
-      };
-      /**
-       * Domain
-       * @enum {string}
-       */
-      domain: 'vessel' | 'helicopter';
-      /**
-       * Enabled
-       * @default false
-       */
-      enabled: boolean;
-      /** Endpoint Url */
-      endpoint_url?: string | null;
-      /** Poll Interval S */
-      poll_interval_s?: number | null;
-      /**
-       * Priority
-       * @default 0
-       */
-      priority: number;
-      /** Secret */
-      secret?: string | null;
-    };
-    /** SourceOut */
-    SourceOut: {
-      /** Adapter Kind */
-      adapter_kind: string;
-      /** Alias */
-      alias: string;
-      attribution: components['schemas']['Attribution'] | null;
-      /** Config */
-      config: {
-        [key: string]: unknown;
-      };
-      /** Domain */
-      domain: string;
-      /** Enabled */
-      enabled: boolean;
-      /** Endpoint Url */
-      endpoint_url: string | null;
-      /** Has Secret */
-      has_secret: boolean;
-      /**
-       * Id
-       * Format: uuid
-       */
-      id: string;
-      /** Last Error */
-      last_error: string | null;
-      /** Last Ok At */
-      last_ok_at: string | null;
-      /** Poll Interval S */
-      poll_interval_s: number | null;
-      /** Priority */
-      priority: number;
-    };
-    /** SourceTestResult */
-    SourceTestResult: {
-      /** Adaptertype */
-      adapterType: string;
-      /** Count */
-      count: number;
-      /**
-       * Ok
-       * @default true
-       * @constant
-       */
-      ok: true;
-      /** Sample */
-      sample: components['schemas']['NormalizedTrack'][];
-    };
-    /** SpatialRef */
-    SpatialRef: {
-      /** Latestwkid */
-      latestWkid?: number | null;
-      /** Wkid */
-      wkid?: number | null;
-    };
-    /** UserCreate */
-    UserCreate: {
-      /** Display Name */
-      display_name: string;
-      /** Email */
-      email: string;
-      /** Password */
-      password: string;
-      /** Roles */
-      roles?: ('viewer' | 'dispatcher' | 'gis_admin' | 'system_admin')[];
-    };
-    /** UserOut */
-    UserOut: {
-      /** Auth Provider */
-      auth_provider: string;
-      /**
-       * Created At
-       * Format: date-time
-       */
-      created_at: string;
-      /** Display Name */
-      display_name: string;
-      /** Email */
-      email: string;
-      /**
-       * Id
-       * Format: uuid
-       */
-      id: string;
-      /** Last Login At */
-      last_login_at: string | null;
-      /** Roles */
-      roles: string[];
-      /** Status */
-      status: string;
-    };
-    /** UserPage */
-    UserPage: {
-      /** Items */
-      items: components['schemas']['UserOut'][];
-      /** Limit */
-      limit: number;
-      /** Offset */
-      offset: number;
-      /** Total */
-      total: number;
-    };
-    /** UserUpdate */
-    UserUpdate: {
-      /** Display Name */
-      display_name?: string | null;
-      /** Status */
-      status?: ('active' | 'disabled') | null;
-    };
-    /** ValidationError */
-    ValidationError: {
-      /** Context */
-      ctx?: Record<string, never>;
-      /** Input */
-      input?: unknown;
-      /** Location */
-      loc: (string | number)[];
-      /** Message */
-      msg: string;
-      /** Error Type */
-      type: string;
-    };
-    /** WindGrid */
-    WindGrid: {
-      bounds: components['schemas']['Bounds'];
-      /** Cols */
-      cols: number;
-      /** Fetchedat */
-      fetchedAt: string;
-      /** Points */
-      points: components['schemas']['WindPoint'][];
-      /** Rows */
-      rows: number;
-      /**
-       * Source
-       * @enum {string}
-       */
-      source: 'open-meteo-live' | 'fallback-monsoon';
-    };
-    /** WindPoint */
-    WindPoint: {
-      /** Dir10Mdeg */
-      dir10mDeg: number;
-      /** Dir80Mdeg */
-      dir80mDeg: number;
-      /** Gust10Mkts */
-      gust10mKts: number;
-      /** Lat */
-      lat: number;
-      /** Lon */
-      lon: number;
-      /** Speed10Mkts */
-      speed10mKts: number;
-      /** Speed80Mkts */
-      speed80mKts: number;
-    };
-  };
-  responses: never;
-  parameters: never;
-  requestBodies: never;
-  headers: never;
-  pathItems: never;
+    responses: never;
+    parameters: never;
+    requestBodies: never;
+    headers: never;
+    pathItems: never;
 }
 export type $defs = Record<string, never>;
 export interface operations {
-  list_audit_api_v1_audit_get: {
-    parameters: {
-      query?: {
-        user_id?: string | null;
-        action?: string | null;
-        entity?: string | null;
-        from?: string | null;
-        to?: string | null;
-        limit?: number;
-        before_id?: number | null;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['AuditPage'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  export_audit_api_v1_audit_export_csv_get: {
-    parameters: {
-      query?: {
-        user_id?: string | null;
-        action?: string | null;
-        entity?: string | null;
-        from?: string | null;
-        to?: string | null;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': unknown;
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  csrf_api_v1_auth_csrf_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': {
-            [key: string]: string;
-          };
-        };
-      };
-    };
-  };
-  login_api_v1_auth_login_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['LoginBody'];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['Me'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  logout_api_v1_auth_logout_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  me_api_v1_auth_me_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['MeOut'];
-        };
-      };
-    };
-  };
-  list_basemaps_api_v1_basemaps_get: {
-    parameters: {
-      query?: {
-        limit?: number;
-        offset?: number;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['Page_BasemapOut_'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  create_basemap_api_v1_basemaps_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['BasemapIn'];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['BasemapOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  get_basemap_api_v1_basemaps__basemap_id__get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        basemap_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['BasemapOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  update_basemap_api_v1_basemaps__basemap_id__put: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        basemap_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['BasemapIn'];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['BasemapOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  delete_basemap_api_v1_basemaps__basemap_id__delete: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        basemap_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  list_bookmarks_api_v1_bookmarks_get: {
-    parameters: {
-      query?: {
-        limit?: number;
-        offset?: number;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['Page_BookmarkOut_'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  create_bookmark_api_v1_bookmarks_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['BookmarkIn'];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['BookmarkOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  get_bookmark_api_v1_bookmarks__bookmark_id__get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        bookmark_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['BookmarkOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  update_bookmark_api_v1_bookmarks__bookmark_id__put: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        bookmark_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['BookmarkIn'];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['BookmarkOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  delete_bookmark_api_v1_bookmarks__bookmark_id__delete: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        bookmark_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  public_config_api_v1_config_public_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': unknown;
-        };
-      };
-    };
-  };
-  demo_ais_feed_api_v1_feeds_demo_ais_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['SourceTestResult'];
-        };
-      };
-    };
-  };
-  list_geofences_api_v1_geofences_get: {
-    parameters: {
-      query?: {
-        limit?: number;
-        offset?: number;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['Page_GeofenceZone_'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  create_geofence_api_v1_geofences_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['GeofenceIn'];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['GeofenceZone'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  import_shapefile_api_v1_geofences_import_shapefile_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'multipart/form-data': components['schemas']['Body_import_shapefile_api_v1_geofences_import_shapefile_post'];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['GeofenceZone'][];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  get_geofence_api_v1_geofences__geofence_id__get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        geofence_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['GeofenceZone'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  update_geofence_api_v1_geofences__geofence_id__put: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        geofence_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['GeofenceIn'];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['GeofenceZone'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  delete_geofence_api_v1_geofences__geofence_id__delete: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        geofence_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  feature_api_v1_gis_arcgis_feature_get: {
-    parameters: {
-      query: {
-        url: string;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['FeatureResult'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  probe_api_v1_gis_arcgis_probe_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['ProbeBody'];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ProbeOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  list_layers_api_v1_gis_layers_get: {
-    parameters: {
-      query?: {
-        limit?: number;
-        offset?: number;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['Page_LayerOut_'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  create_layer_api_v1_gis_layers_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['LayerIn'];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['LayerOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  get_layer_api_v1_gis_layers__layer_id__get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        layer_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['LayerOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  update_layer_api_v1_gis_layers__layer_id__put: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        layer_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['LayerIn'];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['LayerOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  delete_layer_api_v1_gis_layers__layer_id__delete: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        layer_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  layer_features_api_v1_gis_layers__layer_id__features_get: {
-    parameters: {
-      query?: {
-        /** @description minLon,minLat,maxLon,maxLat */
-        bbox?: string | null;
-        limit?: number;
-      };
-      header?: never;
-      path: {
-        layer_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['FeatureResult'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  list_sources_api_v1_sources_get: {
-    parameters: {
-      query?: {
-        limit?: number;
-        offset?: number;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['Page_SourceOut_'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  create_source_api_v1_sources_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['SourceIn'];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['SourceOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  get_source_api_v1_sources__source_id__get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        source_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['SourceOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  replace_source_api_v1_sources__source_id__put: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        source_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['SourceIn'];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['SourceOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  delete_source_api_v1_sources__source_id__delete: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        source_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  test_source_api_v1_sources__source_id__test_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        source_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['SourceTestResult'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  toggle_source_api_v1_sources__source_id__toggle_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        source_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['SourceOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  list_users_api_v1_users_get: {
-    parameters: {
-      query?: {
-        limit?: number;
-        offset?: number;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['UserPage'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  create_user_api_v1_users_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['UserCreate'];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['UserOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  update_user_api_v1_users__user_id__patch: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        user_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['UserUpdate'];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['UserOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  erase_user_api_v1_users__user_id__erase_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        user_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['UserOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  replace_roles_api_v1_users__user_id__roles_put: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        user_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['RolesBody'];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['UserOut'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  marine_api_v1_weather_marine_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['Marine'];
-        };
-      };
-    };
-  };
-  radar_api_v1_weather_radar_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['Radar'];
-        };
-      };
-    };
-  };
-  wind_api_v1_weather_wind_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['WindGrid'];
-        };
-      };
-    };
-  };
+    list_audit_api_v1_audit_get: {
+        parameters: {
+            query?: {
+                user_id?: string | null;
+                action?: string | null;
+                entity?: string | null;
+                from?: string | null;
+                to?: string | null;
+                limit?: number;
+                before_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_audit_api_v1_audit_export_csv_get: {
+        parameters: {
+            query?: {
+                user_id?: string | null;
+                action?: string | null;
+                entity?: string | null;
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    csrf_api_v1_auth_csrf_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+        };
+    };
+    login_api_v1_auth_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    logout_api_v1_auth_logout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    me_api_v1_auth_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
+                };
+            };
+        };
+    };
+    list_basemaps_api_v1_basemaps_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_BasemapOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_basemap_api_v1_basemaps_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BasemapIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BasemapOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_basemap_api_v1_basemaps__basemap_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                basemap_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BasemapOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_basemap_api_v1_basemaps__basemap_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                basemap_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BasemapIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BasemapOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_basemap_api_v1_basemaps__basemap_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                basemap_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_bookmarks_api_v1_bookmarks_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_BookmarkOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_bookmark_api_v1_bookmarks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookmarkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookmarkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_bookmark_api_v1_bookmarks__bookmark_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookmark_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookmarkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_bookmark_api_v1_bookmarks__bookmark_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookmark_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookmarkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookmarkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_bookmark_api_v1_bookmarks__bookmark_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookmark_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_config_api_v1_config_public_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    demo_ais_feed_api_v1_feeds_demo_ais_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceTestResult"];
+                };
+            };
+        };
+    };
+    list_geofences_api_v1_geofences_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_GeofenceZone_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_geofence_api_v1_geofences_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GeofenceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeofenceZone"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_shapefile_api_v1_geofences_import_shapefile_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_shapefile_api_v1_geofences_import_shapefile_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeofenceZone"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_geofence_api_v1_geofences__geofence_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                geofence_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeofenceZone"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_geofence_api_v1_geofences__geofence_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                geofence_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GeofenceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeofenceZone"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_geofence_api_v1_geofences__geofence_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                geofence_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    feature_api_v1_gis_arcgis_feature_get: {
+        parameters: {
+            query: {
+                url: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    probe_api_v1_gis_arcgis_probe_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProbeBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProbeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_layers_api_v1_gis_layers_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_LayerOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_layer_api_v1_gis_layers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LayerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LayerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_layer_api_v1_gis_layers__layer_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                layer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LayerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_layer_api_v1_gis_layers__layer_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                layer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LayerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LayerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_layer_api_v1_gis_layers__layer_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                layer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    layer_features_api_v1_gis_layers__layer_id__features_get: {
+        parameters: {
+            query?: {
+                /** @description minLon,minLat,maxLon,maxLat */
+                bbox?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                layer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_sources_api_v1_sources_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_SourceOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_source_api_v1_sources_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_source_api_v1_sources__source_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_source_api_v1_sources__source_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_source_api_v1_sources__source_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_source_api_v1_sources__source_id__test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceTestResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    toggle_source_api_v1_sources__source_id__toggle_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_tracks_api_v1_tracks_get: {
+        parameters: {
+            query: {
+                /** @description west,south,east,north in degrees */
+                bbox: string;
+                domain?: ("vessel" | "helicopter") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_track_api_v1_tracks__track_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                track_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_users_api_v1_users_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_user_api_v1_users_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_user_api_v1_users__user_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    erase_user_api_v1_users__user_id__erase_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_roles_api_v1_users__user_id__roles_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RolesBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    marine_api_v1_weather_marine_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Marine"];
+                };
+            };
+        };
+    };
+    radar_api_v1_weather_radar_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Radar"];
+                };
+            };
+        };
+    };
+    wind_api_v1_weather_wind_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WindGrid"];
+                };
+            };
+        };
+    };
 }

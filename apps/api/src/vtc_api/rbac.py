@@ -1,8 +1,9 @@
 """Permission matrix (SPEC §5.7) and deny-by-default route access.
 
 Every /api/v1 route must declare its access with exactly one kind of dependency:
-`Depends(require(Permission.X))`, `Depends(current_user)` (any signed-in user, e.g. /auth/me),
-or `Depends(public)` (no session). `check_routes` runs at startup and refuses to boot otherwise.
+`Depends(require(Permission.X))` (`require_ws` for WebSockets), `Depends(current_user)` (any
+signed-in user, e.g. /auth/me), or `Depends(public)` (no session).
+`check_routes` runs at startup and refuses to boot otherwise.
 """
 
 from collections.abc import Iterable, Iterator, Sequence
@@ -10,7 +11,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, WebSocket, WebSocketException
 from fastapi.dependencies.models import Dependant
 from fastapi.routing import APIRoute, APIWebSocketRoute, RouteContext, iter_route_contexts
 from starlette.exceptions import HTTPException
@@ -60,6 +61,27 @@ class require:  # lowercase: reads as a function at the call site, Depends(requi
         return user
 
 
+@dataclass(frozen=True)
+class require_ws:
+    """WebSocket variant of `require` that also checks Origin (CsrfMiddleware and CORS skip
+    websocket scopes): exact match against ALLOWED_ORIGINS, a missing Origin is refused.
+    Raises WebSocketException, which refuses the handshake (HTTP 403) before accept; the
+    gateway calls it again on an open socket and closes with the code (4401 / 4403 / 1008)."""
+
+    permission: Permission
+
+    async def __call__(self, websocket: WebSocket) -> CurrentUser:
+        if websocket.headers.get("origin") not in websocket.app.state.settings.allowed_origins:
+            raise WebSocketException(1008, "Origin not allowed")
+        try:
+            # Own DB session: get_db would hold a pooled connection for the socket's lifetime.
+            async with websocket.app.state.db() as db:
+                user = await current_user(websocket, db)
+            return await require(self.permission)(user)
+        except HTTPException as exc:
+            raise WebSocketException(4401 if exc.status_code == 401 else 4403) from None
+
+
 def _calls(dependant: Dependant) -> Iterator[object]:
     for d in dependant.dependencies:
         yield d.call
@@ -78,7 +100,7 @@ def api_routes(routes: Sequence[BaseRoute]) -> Iterator[RouteContext]:
 def access(route: RouteContext) -> str | None:
     """The route's declared access: a permission value, "authenticated", "public" or None."""
     calls = list(_calls(route.dependant))
-    perms = [c.permission.value for c in calls if isinstance(c, require)]
+    perms = [c.permission.value for c in calls if isinstance(c, require | require_ws)]
     if perms:
         return ",".join(sorted(set(perms)))
     if current_user in calls:

@@ -23,6 +23,7 @@ See [SPEC.md](../../SPEC.md).
 
 ## Scope
 **In**
+- **Must do first (from T-207 audit), in `apps/api/src/vtc_api/tracks.py` / `auth.py`:** catch `OverflowError` in `parse_track`/`parse_delta`; create the Hub pubsub client without silent retry (`Retry(NoBackoff(), 0)`) so a Redis drop triggers resync, with a test; WS session revalidation must not refresh the idle timer (`refresh=False`); cap sockets per session (e.g. 5, refuse with 1008 before accept)
 - Evaluator in the worker consuming fused deltas; Shapely prepared geometries + STRtree prefilter
 - Presence state in Redis; reload rules on `config.changed`
 - Write `alerts`; publish `alert.new`; dedupe/cooldown per rule
