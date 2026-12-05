@@ -1,7 +1,8 @@
 // Writes packages/fixtures/*.json from the TS originals (SPEC §7). Run: make fixtures
 // normalizers.json is hand-written (the TS normalizers live inline in legacy/server.ts) and is not touched.
+// geofence_scenarios.json and simulation.json are frozen: their TS originals (geofenceEngine.ts, the
+// web simulation tick) left the web in T-306; the last generator is in git history (T-202, T-003).
 import { writeFileSync } from 'node:fs';
-import { evaluateGeofences, type ZonePresenceState } from '../apps/web/src/utils/geofenceEngine.ts';
 import {
   computeBearingDeg,
   computePolygonAreaSqKm,
@@ -14,15 +15,7 @@ import {
   movePointAlongBearing,
   sampleWindAt,
 } from '../apps/web/src/utils/spatialMath.ts';
-import type {
-  GeofenceGeometry,
-  GeofenceRuleType,
-  GeofenceTargetMode,
-  GeofenceZone,
-  TrackAsset,
-  WindGridPayload,
-} from '../apps/web/src/types/tracking.ts';
-import { advanceTracks, resetTracks, trackStore } from '../apps/web/src/stores/tracks.ts';
+import type { GeofenceGeometry, WindGridPayload } from '../apps/web/src/types/tracking.ts';
 import {
   INITIAL_FLEET,
   INITIAL_GEOFENCES,
@@ -316,203 +309,6 @@ write(
   })),
 );
 
-// ---- geofence scenarios ----
-
-const T0 = Date.UTC(2026, 0, 1);
-const OUTSIDE: [number, number] = [9.5, 101.5];
-const INSIDE: [number, number] = [10.5, 101.5];
-
-const asset = (over: Partial<TrackAsset>): TrackAsset => ({
-  id: 'v-1',
-  domain: 'vessel',
-  identifier: '567000001',
-  callsign: 'HSB001',
-  name: 'PSV Gulf One',
-  assetType: 'PSV',
-  fleetGroup: 'PTTEP Offshore Supply',
-  lat: OUTSIDE[0],
-  lon: OUTSIDE[1],
-  speedKts: 10,
-  headingDeg: 90,
-  altitudeFt: 0,
-  navStatus: 'Under way using engine',
-  destination: 'ERAWAN CPP',
-  etaLabel: '2h',
-  operator: 'PTTEP',
-  sourceAdapter: 'simulator',
-  trail: [],
-  waypoints: [],
-  waypointIndex: 0,
-  baseSpeedKts: 10,
-  ...over,
-});
-// A matches every target mode below; B only matches 'all'.
-const ASSETS: Record<'A' | 'B', TrackAsset> = {
-  A: asset({}),
-  B: asset({
-    id: 'h-2',
-    domain: 'helicopter',
-    identifier: '8840ab',
-    callsign: 'HS-HTB',
-    name: 'S-92A Songkhla 2',
-    assetType: 'S-92A',
-    fleetGroup: 'Songkhla Heli Wing',
-    altitudeFt: 1500,
-  }),
-};
-
-const rule = (over: Partial<GeofenceZone>): GeofenceZone => ({
-  id: 'r-1',
-  name: 'Gulf block',
-  description: 'fixture zone',
-  geometry: SQUARE,
-  source: 'preset',
-  ruleType: 'entry_exit',
-  targetMode: 'all',
-  targetValues: [],
-  maxSpeedKts: 12,
-  maxLoiterMinutes: 5,
-  severity: 'warning',
-  enabled: true,
-  color: '#ff0000',
-  ...over,
-});
-
-// A step lists asset updates; each one is merged onto ASSETS[ref] to get the TrackAsset.
-type AssetUpdate = { ref: 'A' | 'B'; lat: number; lon: number; speedKts: number };
-type Step = { nowMs: number; assets: AssetUpdate[] };
-const both = (nowMs: number, [lat, lon]: [number, number], speedKts: number): Step => ({
-  nowMs,
-  assets: [
-    { ref: 'A', lat, lon, speedKts },
-    { ref: 'B', lat, lon, speedKts },
-  ],
-});
-
-// One timeline that exercises entry, cooldown (exactly 18000 ms = not elapsed), loiter at exactly
-// the limit, exit and re-entry, for every rule type.
-const TIMELINE: Step[] = [
-  both(T0, OUTSIDE, 15),
-  both(T0 + 1_000, INSIDE, 15), // enter
-  both(T0 + 10_000, INSIDE, 15), // inside cooldown
-  both(T0 + 19_000, INSIDE, 15), // exactly 18000 ms after alert: cooldown not elapsed
-  both(T0 + 19_001, INSIDE, 12.25), // cooldown elapsed; toFixed tie
-  both(T0 + 301_000, INSIDE, 15), // dwell exactly 5.0 min since entry
-  both(T0 + 310_000, INSIDE, 15),
-  both(T0 + 400_000, OUTSIDE, 15), // exit
-  both(T0 + 410_000, INSIDE, 5), // re-enter below speed limit
-  both(T0 + 430_000, INSIDE, 20),
-  both(T0 + 800_000, INSIDE, 20),
-];
-
-const TARGETS: Array<[GeofenceTargetMode, string[]]> = [
-  ['all', []],
-  ['by_type', ['PSV', 'AHTS']],
-  ['by_group', ['PTTEP Offshore Supply']],
-  ['by_asset_list', ['v-1']],
-];
-const RULE_TYPES: GeofenceRuleType[] = [
-  'exclusion_breach',
-  'entry_exit',
-  'speed_limit',
-  'loiter_limit',
-];
-
-type Scenario = { name: string; rules: GeofenceZone[]; steps: Step[] };
-const scenarios: Scenario[] = [];
-for (const ruleType of RULE_TYPES) {
-  for (const [targetMode, targetValues] of TARGETS) {
-    scenarios.push({
-      name: `${ruleType} / ${targetMode}`,
-      rules: [rule({ id: `r-${ruleType}-${targetMode}`, ruleType, targetMode, targetValues })],
-      steps: TIMELINE,
-    });
-  }
-}
-const spawnInside = [
-  both(T0, INSIDE, 8),
-  both(T0 + 30_000, INSIDE, 8),
-  both(T0 + 60_000, OUTSIDE, 8),
-];
-scenarios.push(
-  {
-    name: 'by_asset_list matches identifier',
-    rules: [
-      rule({ ruleType: 'entry_exit', targetMode: 'by_asset_list', targetValues: ['8840ab'] }),
-    ],
-    steps: TIMELINE.slice(0, 3),
-  },
-  {
-    name: 'by_asset_list no match',
-    rules: [rule({ ruleType: 'entry_exit', targetMode: 'by_asset_list', targetValues: ['nope'] })],
-    steps: TIMELINE.slice(0, 3),
-  },
-  ...RULE_TYPES.map((ruleType) => ({
-    name: `${ruleType} spawned inside`,
-    rules: [rule({ ruleType, severity: 'critical' as const })],
-    steps: spawnInside,
-  })),
-  {
-    name: 'disabled rule',
-    rules: [rule({ ruleType: 'exclusion_breach', enabled: false })],
-    steps: TIMELINE.slice(0, 3),
-  },
-  {
-    name: 'default limits (no maxSpeedKts / maxLoiterMinutes)',
-    rules: [
-      rule({ id: 'r-speed', ruleType: 'speed_limit', maxSpeedKts: undefined }),
-      rule({ id: 'r-loiter', ruleType: 'loiter_limit', maxLoiterMinutes: undefined }),
-    ],
-    steps: TIMELINE,
-  },
-  {
-    name: 'fractional limits',
-    rules: [
-      rule({ id: 'r-speed', ruleType: 'speed_limit', maxSpeedKts: 12.5 }),
-      rule({ id: 'r-loiter', ruleType: 'loiter_limit', maxLoiterMinutes: 0.25 }),
-    ],
-    steps: TIMELINE,
-  },
-  {
-    name: 'circle zone and polygon hole',
-    rules: [
-      rule({
-        id: 'r-circle',
-        ruleType: 'entry_exit',
-        geometry: { kind: 'circle', center: INSIDE, radiusNm: 3 },
-      }),
-      rule({ id: 'r-hole', ruleType: 'entry_exit', geometry: WITH_HOLE, severity: 'info' }),
-    ],
-    steps: [
-      both(T0, OUTSIDE, 10),
-      both(T0 + 5_000, INSIDE, 10), // inside circle, inside hole (outside polygon)
-      both(T0 + 10_000, [10.2, 101.2], 10), // outside circle, inside polygon ring
-      both(T0 + 15_000, OUTSIDE, 10),
-    ],
-  },
-);
-
-const scenarioCases = scenarios.map(({ name, rules, steps }) => {
-  const presence = new Map<string, ZonePresenceState>();
-  return {
-    name,
-    rules,
-    steps: steps.map(({ nowMs, assets }) => {
-      const tracks = assets.map(({ ref, ...pos }) => ({ ...ASSETS[ref], ...pos }));
-      // Python uses real time: multiplier 1 is the shared behaviour.
-      const alerts = evaluateGeofences(tracks, rules, presence, nowMs, 1).map(
-        ({ id: _id, ...rest }) => rest,
-      );
-      return { nowMs, assets, alerts, presence: Object.fromEntries(presence) };
-    }),
-  };
-});
-writeFileSync(
-  new URL('geofence_scenarios.json', OUT),
-  JSON.stringify({ assets: ASSETS, scenarios: scenarioCases }, null, 2) + '\n',
-);
-console.log(`geofence_scenarios.json: ${scenarioCases.length} cases`);
-
 // Dev DB seed (make db-seed, vtc_api.db.seed): demo reference data only, no fleet or users.
 writeFileSync(
   new URL('dev_seed.json', OUT),
@@ -524,7 +320,7 @@ writeFileSync(
 );
 console.log('dev_seed.json: written');
 
-// Worker simulator (T-202): the seed fleet it ships, and the web simulation it must reproduce.
+// Worker simulator (T-202): the seed fleet it ships.
 writeFileSync(
   new URL('../apps/worker/src/vtc_worker/seed_fleet.json', import.meta.url),
   JSON.stringify(
@@ -534,23 +330,3 @@ writeFileSync(
   ) + '\n',
 );
 console.log('apps/worker/src/vtc_worker/seed_fleet.json: written');
-const SIM_SNAPSHOTS = [1, 2, 3, 10, 100, 250, 500, 1000, 2000, 3000];
-const SIM_TICKS = 3000;
-resetTracks();
-const simTicks: Array<{ tick: number; tracks: Array<Record<string, number | string>> }> = [];
-for (let tick = 1; tick <= SIM_TICKS; tick++) {
-  advanceTracks();
-  if (SIM_SNAPSHOTS.includes(tick)) {
-    simTicks.push({
-      tick,
-      tracks: trackStore.getState().assets.map(({ id, lat, lon, headingDeg, waypointIndex }) => ({
-        id,
-        lat,
-        lon,
-        headingDeg,
-        waypointIndex,
-      })),
-    });
-  }
-}
-write('simulation.json', { simSpeed: trackStore.getState().simSpeed, ticks: simTicks });

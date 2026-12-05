@@ -30,7 +30,6 @@ from vtc_api import (
     auth,
     basemaps,
     bookmarks,
-    feeds,
     geofences,
     gis,
     layers,
@@ -83,7 +82,6 @@ api_v1.include_router(geofences.router)
 api_v1.include_router(bookmarks.router)
 api_v1.include_router(layers.router)
 api_v1.include_router(basemaps.router)
-api_v1.include_router(feeds.router)
 api_v1.include_router(tracks.router)
 api_v1.include_router(alerts.router)
 api_v1.include_router(tracks.ws_router)

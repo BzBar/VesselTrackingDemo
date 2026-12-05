@@ -3,11 +3,15 @@
 Real PostGIS + Redis via testcontainers (fixtures shared with test_auth). Needs Docker.
 """
 
+import asyncio
+import json
 import uuid
 from datetime import datetime
 from typing import Any
 
 import pytest
+from redis.asyncio import Redis
+from redis.exceptions import ConnectionError as RedisConnectionError
 from test_auth import pg_url, redis_server, redis_url, settings
 from test_config import SignIn, audit_actions, sign_in
 from test_rbac import csrf
@@ -77,6 +81,44 @@ async def test_dispatcher_acks_then_resolves_audited(sign_in: SignIn, pg_url: st
         ({"status": "open"}, {"status": "acknowledged"}),
         ({"status": "acknowledged"}, {"status": "resolved"}),
     ]
+
+
+async def test_changes_publish_alert_updated_once(
+    sign_in: SignIn, pg_url: str, redis_url: str
+) -> None:
+    alert_id = await add_alert(pg_url)
+    d = await sign_in("dispatcher")
+    redis = Redis.from_url(redis_url, decode_responses=True)
+    async with redis.pubsub(ignore_subscribe_messages=True) as pubsub:
+        await pubsub.subscribe("alerts.updated")
+        acked = (await d.post(f"{ALERTS}/{alert_id}/ack", headers=csrf(d))).json()
+        await d.post(f"{ALERTS}/{alert_id}/ack", headers=csrf(d))  # no change: no event
+        resolved = (await d.post(f"{ALERTS}/{alert_id}/resolve", headers=csrf(d))).json()
+        assert (await d.post(f"{ALERTS}/{alert_id}/ack", headers=csrf(d))).status_code == 409
+        got: list[Any] = []
+        async with asyncio.timeout(5):
+            while len(got) < 2:
+                if message := await pubsub.get_message(timeout=1):
+                    got.append(json.loads(message["data"]))
+        assert got == [acked, resolved]  # the AlertOut the caller got
+        assert await pubsub.get_message(timeout=0.5) is None
+    await redis.aclose()
+
+
+async def test_redis_down_still_commits_the_change(
+    sign_in: SignIn, pg_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    alert_id = await add_alert(pg_url)
+    d = await sign_in("dispatcher")
+
+    async def down(*_: Any) -> None:
+        raise RedisConnectionError("redis down")
+
+    monkeypatch.setattr(d.app.state.redis, "publish", down)  # type: ignore[attr-defined]
+    r = await d.post(f"{ALERTS}/{alert_id}/ack", headers=csrf(d))
+    assert r.status_code == 200 and r.json()["status"] == "acknowledged"
+    rows = await sql(pg_url, "SELECT status FROM alerts WHERE id = :i", i=alert_id)
+    assert rows == [("acknowledged",)]
 
 
 async def test_open_alert_resolves_directly_and_unknown_is_404(

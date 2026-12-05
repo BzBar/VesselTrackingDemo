@@ -9,12 +9,10 @@ import { useActiveTab } from './features/layout/tabs.ts';
 import { TopBar } from './features/layout/TopBar.tsx';
 import { MapViewport } from './map/MapViewport.tsx';
 import { InspectorContainer } from './features/tracks/InspectorContainer.tsx';
-import { useSimulation } from './features/tracks/simulation.ts';
 
 // Composition only: state lives in src/stores and src/features/*/store.ts, server state in
-// TanStack Query. App subscribes to the active tab only, so a track tick never re-renders it.
+// TanStack Query. App subscribes to the active tab only, so a track update never re-renders it.
 export default function App({ me }: { me: Me }) {
-  useSimulation();
   useEffect(() => resetClientState, []);
   const tab = useActiveTab(me);
 

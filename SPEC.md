@@ -277,7 +277,7 @@ Makefile / justfile  — คำสั่งรวม: setup, lint, typecheck, te
 
 ### 5.4 Data Layer
 - **PostgreSQL 16 + PostGIS 3:** users, roles, audit, assets registry (พร้อม snapshot ตำแหน่งล่าสุดไว้ใช้ตอน restart), geofences, alerts, GIS layers/features, bookmarks, basemaps, data sources
-- **Redis 7 (AOF on):** `track:{id}` (latest), `tracks:geo` (GEO index สำหรับ bbox), `trail:{id}` (list ≤ 30 นาที), pub/sub channels `tracks.delta` / `alerts.new` / `source.status`, sessions, rate limits, weather cache, geofence presence state
+- **Redis 7 (AOF on):** `track:{id}` (latest), `tracks:geo` (GEO index สำหรับ bbox), `trail:{id}` (list ≤ 30 นาที), pub/sub channels `tracks.delta` / `alerts.new` / `alerts.updated` (ack/resolve, from the API) / `source.status`, sessions, rate limits, weather cache, geofence presence state
 - **ไม่มี** track history (ไม่ใช้ TimescaleDB)
 
 ### 5.5 Real-time

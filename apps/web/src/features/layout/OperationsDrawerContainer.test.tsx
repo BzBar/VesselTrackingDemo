@@ -6,13 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { queryClient } from '../../api/client.ts';
 import { setLiveMapView } from '../../stores/map.ts';
 import { toggleFollow } from '../../stores/selection.ts';
-import { trackStore, useTracks } from '../../stores/tracks.ts';
+import { INITIAL_FLEET } from '../../data/thailandFleetSeed.ts';
+import { applyTracks, trackStore, useTracks } from '../../stores/tracks.ts';
 import { fakeApi, SYSTEM_ADMIN } from '../../test/fakeApi.ts';
 import type { WorkspaceTab } from '../../types/tracking.ts';
+import { ALERTS_KEY } from '../alerts/api.ts';
 import { GEOFENCES_KEY } from '../geofences/api.ts';
-import { useGeofences } from '../geofences/store.ts';
 import { BOOKMARKS_KEY } from '../gis/bookmarks.ts';
-import { simulationTick } from '../tracks/simulation.ts';
 import { OperationsDrawerContainer } from './OperationsDrawerContainer.tsx';
 import { resetClientState } from './session.ts';
 
@@ -20,7 +20,8 @@ beforeEach(() => {
   fakeApi({});
   queryClient.setQueryData(GEOFENCES_KEY, []);
   queryClient.setQueryData(BOOKMARKS_KEY, []);
-  useGeofences.setState({ geofences: [] }); // no alerts: a new alert rightly re-renders the feed
+  queryClient.setQueryData(ALERTS_KEY, []);
+  applyTracks(INITIAL_FLEET.slice(0, 2), [], [], true);
 });
 
 afterEach(() => {
@@ -50,19 +51,19 @@ function renderDrawer(tab: WorkspaceTab) {
   return commits;
 }
 
-// What follow mode does per tick: the map pans to the asset, moveend writes the live view.
+// What follow mode does per server update: the map pans to the asset, moveend writes the view.
 function followTicks(n: number) {
-  const presence = new Map();
   for (let i = 0; i < n; i++) {
     act(() => {
-      simulationTick(presence);
+      const [moved] = trackStore.getState().assets;
+      applyTracks([{ ...moved, lat: moved.lat + 0.01 }], [], []);
       const { lat, lon } = trackStore.getState().assets[0];
       setLiveMapView({ lat, lon, zoom: 9 });
     });
   }
 }
 
-describe('live track tick', () => {
+describe('live track update', () => {
   it.each<WorkspaceTab>(['operations', 'geofences', 'adapters'])(
     're-renders live consumers but not the %s drawer, also in follow mode',
     (tab) => {

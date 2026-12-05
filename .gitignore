@@ -28,3 +28,4 @@ coverage.xml
 
 # Dev TLS cert (make certs)
 infra/compose/certs/
+*.tsbuildinfo

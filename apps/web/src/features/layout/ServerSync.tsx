@@ -4,6 +4,7 @@ import { can, type Me } from '../../api/auth.ts';
 import { useLayers } from '../../stores/layers.ts';
 import { useMapStore } from '../../stores/map.ts';
 import type { TrackAsset } from '../../types/tracking.ts';
+import { alertsQuery } from '../alerts/api.ts';
 import { geofencesQuery } from '../geofences/api.ts';
 import { useGeofences } from '../geofences/store.ts';
 import { layersQuery, toOverlay } from '../gis/actions.ts';
@@ -14,10 +15,12 @@ import { useSources } from '../sources/store.ts';
 
 const pickData = (results: UseQueryResult<TrackAsset[]>[]) => results.map((r) => r.data);
 
-// Feeds the server state (TanStack Query) into the stores the map, the alert engine and the
-// track list read outside React. Renders nothing, so a refetch re-renders only this.
+// Feeds the server state (TanStack Query) into the stores the map and the lists read outside
+// React, and keeps the alert list loaded for the map's alert rings. Renders nothing, so a refetch
+// re-renders only this.
 export function ServerSync({ me }: { me: Me }) {
   const geofences = useQuery({ ...geofencesQuery, enabled: can(me, 'map:view') }).data;
+  useQuery({ ...alertsQuery, enabled: can(me, 'alerts:view') });
   const layers = useQuery({ ...layersQuery, enabled: can(me, 'map:view') }).data;
   const bookmarks = useQuery({ ...bookmarksQuery, enabled: can(me, 'bookmarks:personal') }).data;
   const sources = useQuery({ ...sourcesQuery, enabled: can(me, 'data_sources:manage') }).data;

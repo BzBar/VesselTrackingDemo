@@ -1,15 +1,10 @@
 // Runs packages/fixtures (SPEC §7) against the TS originals; pytest runs the same files.
 // Tolerance: distances (km, nm), bearings, moved points, centers, wind abs 1e-9;
-// areas rel 1e-9; booleans, strings, alerts (minus random id) and presence state exact.
+// areas rel 1e-9; booleans and strings exact. geofence_scenarios.json and simulation.json are
+// frozen (the TS engine and simulation left the web in T-306): pytest alone runs them.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type {
-  GeofenceGeometry,
-  GeofenceZone,
-  TrackAsset,
-  WindGridPayload,
-} from '../types/tracking.ts';
-import { evaluateGeofences, type ZonePresenceState } from './geofenceEngine.ts';
+import type { GeofenceGeometry, WindGridPayload } from '../types/tracking.ts';
 import {
   computeBearingDeg,
   computePolygonAreaSqKm,
@@ -108,33 +103,5 @@ describe('spatial fixtures', () => {
     close(got!.v, c.result.v);
     close(got!.speedKts, c.result.speedKts);
     expect(got!.dirDeg).toBe(c.result.dirDeg);
-  });
-});
-
-type AssetUpdate = { ref: 'A' | 'B'; lat: number; lon: number; speedKts: number };
-type Scenarios = {
-  assets: Record<'A' | 'B', TrackAsset>;
-  scenarios: Array<{
-    name: string;
-    rules: GeofenceZone[];
-    steps: Array<{
-      nowMs: number;
-      assets: AssetUpdate[];
-      alerts: unknown[];
-      presence: Record<string, ZonePresenceState>;
-    }>;
-  }>;
-};
-const geofence = load<Scenarios>('geofence_scenarios.json');
-
-describe('geofence fixtures', () => {
-  it.each(geofence.scenarios)('$name', ({ rules, steps }) => {
-    const presence = new Map<string, ZonePresenceState>();
-    for (const step of steps) {
-      const tracks = step.assets.map(({ ref, ...pos }) => ({ ...geofence.assets[ref], ...pos }));
-      const alerts = evaluateGeofences(tracks, rules, presence, step.nowMs, 1);
-      expect(alerts.map(({ id: _id, ...rest }) => rest)).toEqual(step.alerts);
-      expect(Object.fromEntries(presence)).toEqual(step.presence);
-    }
   });
 });

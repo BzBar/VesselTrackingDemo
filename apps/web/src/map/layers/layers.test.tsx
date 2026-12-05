@@ -4,13 +4,17 @@ import { act, cleanup } from '@testing-library/react';
 import L from 'leaflet';
 import { Profiler, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { INITIAL_GEOFENCES, THAILAND_FACILITIES } from '../../data/thailandFleetSeed.ts';
+import {
+  INITIAL_FLEET,
+  INITIAL_GEOFENCES,
+  THAILAND_FACILITIES,
+} from '../../data/thailandFleetSeed.ts';
 import { useGeofences } from '../../features/geofences/store.ts';
 import { resetClientState } from '../../features/layout/session.ts';
 import { addGisLayer, toggleWeatherLayer } from '../../stores/layers.ts';
 import { toggleSeamarks } from '../../stores/map.ts';
 import { selectAsset } from '../../stores/selection.ts';
-import { advanceTracks, trackStore } from '../../stores/tracks.ts';
+import { applyTracks, trackStore } from '../../stores/tracks.ts';
 import { setToolMode, useUi } from '../../stores/ui.ts';
 import { countLayers, createTestMap, renderOnMap } from '../../test/leafletMap.tsx';
 import type { MetOceanStation } from '../../types/tracking.ts';
@@ -28,6 +32,7 @@ let map: L.Map;
 
 beforeEach(() => {
   resetClientState();
+  applyTracks(INITIAL_FLEET.slice(0, 3), [], [], true);
   map = createTestMap();
   // jsdom has no canvas; the wind canvas only needs getContext to not throw.
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
@@ -64,8 +69,8 @@ describe('map layers add their Leaflet objects and remove them on unmount', () =
       () => <GeofencesLayer canEdit />,
       () => useGeofences.setState({ geofences: INITIAL_GEOFENCES }),
     ],
-    ['tracks', () => <TracksLayer />, () => {}],
-    ['trails', () => <TrailsLayer />, () => advanceTracks()],
+    ['tracks', () => withQueries(<TracksLayer />), () => {}],
+    ['trails', () => <TrailsLayer />, () => {}],
     [
       'gisOverlays',
       () => <GisOverlaysLayer />,
@@ -130,29 +135,40 @@ describe('tracks layer', () => {
     return found;
   };
 
-  it('moves markers on a tick without re-rendering React, keeping the same marker', () => {
+  it('moves markers on an update without re-rendering React, keeping the same marker', () => {
     let renders = 0;
     renderOnMap(
       map,
-      <Profiler id="tracks" onRender={() => renders++}>
-        <TracksLayer />
-      </Profiler>,
+      withQueries(
+        <Profiler id="tracks" onRender={() => renders++}>
+          <TracksLayer />
+        </Profiler>,
+      ),
     );
-    const id = trackStore.getState().assets[0].id;
+    const [asset] = trackStore.getState().assets;
+    const id = asset.id;
     const marker = markerOf(id);
     expect(marker).toBeDefined();
     const rendersBefore = renders;
-    act(() => advanceTracks());
+    act(() => applyTracks([{ ...asset, lat: asset.lat + 0.01 }], [], []));
     expect(renders).toBe(rendersBefore);
     expect(markerOf(id)).toBe(marker);
   });
 
   it('keeps markers when the selection changes', () => {
-    renderOnMap(map, <TracksLayer />);
+    renderOnMap(map, withQueries(<TracksLayer />));
     const id = trackStore.getState().assets[0].id;
     const marker = markerOf(id);
     act(() => selectAsset(id));
     expect(markerOf(id)).toBe(marker);
+  });
+
+  it('dims stale tracks', () => {
+    renderOnMap(map, withQueries(<TracksLayer />));
+    const id = trackStore.getState().assets[0].id;
+    expect(markerOf(id)?.options.opacity).toBe(1);
+    act(() => applyTracks([], [id], []));
+    expect(markerOf(id)?.options.opacity).toBe(0.4);
   });
 });
 

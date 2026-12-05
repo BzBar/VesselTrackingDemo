@@ -17,8 +17,9 @@ export interface TrackAsset {
   identifier: string; // MMSI for vessels, ICAO24 hex for helicopters
   callsign: string;
   name: string;
-  assetType: AssetType;
-  fleetGroup: FleetGroup;
+  // Reference data the live feed does not carry (yet): set for the seed fleet only.
+  assetType?: AssetType;
+  fleetGroup?: FleetGroup;
   lat: number;
   lon: number;
   speedKts: number;
@@ -26,13 +27,16 @@ export interface TrackAsset {
   altitudeFt: number; // 0 for vessels
   navStatus: string;
   destination: string;
-  etaLabel: string;
-  operator: string;
-  sourceAdapter: string;
+  etaLabel?: string;
+  operator?: string;
+  sourceAdapter: string; // live tracks: the data source id
+  ts?: number; // report time, epoch ms (live tracks)
+  stale?: boolean; // no report for a while (server flag)
   trail: Array<[number, number]>;
-  waypoints: Array<[number, number]>;
-  waypointIndex: number;
-  baseSpeedKts: number;
+  // Seed fleet route for the worker simulator (scripts/gen-fixtures.ts -> seed_fleet.json).
+  waypoints?: Array<[number, number]>;
+  waypointIndex?: number;
+  baseSpeedKts?: number;
 }
 
 export interface OffshoreFacility {
@@ -75,25 +79,6 @@ export interface GeofenceZone {
   severity: AlertSeverity;
   enabled: boolean;
   color: string;
-}
-
-export interface SpatialAlertEvent {
-  id: string;
-  ruleId: string;
-  ruleName: string;
-  ruleType: GeofenceRuleType;
-  assetId: string;
-  assetName: string;
-  assetCallsign: string;
-  assetDomain: AssetDomain;
-  assetType: AssetType;
-  fleetGroup: FleetGroup;
-  reason: string;
-  severity: AlertSeverity;
-  timestamp: string;
-  lat: number;
-  lon: number;
-  acknowledged: boolean;
 }
 
 export interface WindGridPoint {
@@ -201,13 +186,13 @@ export interface ManagedApiSource {
   alias: string;
   domain: ApiAdapterDomain;
   endpointUrl: string;
-  adapterKind: 'opensky' | 'adsb_v2' | 'ais_demo' | 'metocean_marine' | 'weather_radar' | 'custom';
+  adapterKind: 'opensky' | 'adsb_v2' | 'metocean_marine' | 'weather_radar' | 'custom';
   enabled: boolean;
   tracks: TrackAsset[];
   metoceanStations?: MetOceanStation[];
   radarTileUrl?: string;
   lastSyncedAt: string;
-  local?: boolean; // MetOcean / demo feeds: this browser only, the API stores track sources only
+  local?: boolean; // MetOcean presets: this browser only, the API stores track sources only
   hasSecret?: boolean; // write-only token stored server-side; its value never comes back
   attribution?: { text: string; url: string }; // free public feeds must credit the provider
 }
@@ -217,7 +202,7 @@ export interface FreeLiveApiPreset {
   defaultAlias: string;
   name: string;
   domain: ApiAdapterDomain;
-  adapterKind: 'opensky' | 'adsb_v2' | 'ais_demo' | 'metocean_marine' | 'weather_radar';
+  adapterKind: 'opensky' | 'adsb_v2' | 'metocean_marine' | 'weather_radar';
   endpointUrl: string;
   description: string;
 }

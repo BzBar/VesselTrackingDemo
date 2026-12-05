@@ -81,8 +81,8 @@ per feed at a time); any upstream failure returns the legacy `fallback-*` payloa
 `WEATHER_GRID_ROWS` (7, max 20). The dev stack defaults `EGRESS_ALLOWLIST` to the three weather hosts.
 
 `GET /api/v1/auth/me` also returns `permissions` (effective, from the SPEC §5.7 matrix); the web hides tabs and
-actions with it, the API still checks every call. Demo AIS feed (T-110): `GET /api/v1/feeds/demo-ais` (map view)
-serves three fixed Gulf vessels when `FEATURE_SIMULATOR` is on (dev stack), 404 otherwise; T-202 replaces it.
+actions with it, the API still checks every call. Live tracks and alerts reach the web over `/api/v1/ws` (T-306);
+with `FEATURE_SIMULATOR` on (dev stack) the worker simulator source (T-202) feeds demo tracks.
 
 Audit (T-105): every login, logout and user change writes one `audit_log` row in the same transaction (the
 change fails if the row cannot be written); any other mutating `/api/v1` request by a signed-in user gets a

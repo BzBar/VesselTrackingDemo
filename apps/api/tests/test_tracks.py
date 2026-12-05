@@ -569,5 +569,9 @@ async def test_alerts_forwarded_only_to_alert_viewers(
         got = await recv(s1)
         assert got["type"] == "alert.new" and got["alert"]["id"] == good["id"]
         assert got["alert"]["track_id"] == "vessel:567000001"
+        acked = alert_message(id=good["id"], status="acknowledged", ack_at="2026-12-05T00:01:00Z")
+        await r.publish("alerts.updated", json.dumps(acked))
+        got = await recv(s1)
+        assert got["type"] == "alert.updated" and got["alert"]["status"] == "acknowledged"
         with pytest.raises(TimeoutError):
             await recv(s2, 1.5)

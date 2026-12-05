@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Crosshair, Navigation, Radio, Ship, Wind, X } from 'lucide-react';
 import { HelicopterIcon } from './HelicopterIcon.tsx';
+import { sourceInfo } from '../features/tracks/assets.ts';
 import type { TrackAsset, WindGridPayload } from '../types/tracking.ts';
 import { formatCoordPair, sampleWindAt } from '../utils/spatialMath.ts';
 
@@ -28,6 +29,7 @@ export function AssetInspectorPanel({
   const isHeli = asset.domain === 'helicopter';
   const localWind = sampleWindAt(windGrid, asset.lat, asset.lon, isHeli ? '80m' : '10m');
   const isFollowing = followAssetId === asset.id;
+  const source = sourceInfo(asset.sourceAdapter);
 
   const standardizedPayload = isHeli
     ? {
@@ -69,9 +71,21 @@ export function AssetInspectorPanel({
             )}
             <span>{isHeli ? 'Helicopter' : 'Vessel'}</span>
             <span aria-hidden="true">·</span>
-            <span className="font-mono">{asset.assetType}</span>
-            <span aria-hidden="true">·</span>
+            {asset.assetType && (
+              <>
+                <span className="font-mono">{asset.assetType}</span>
+                <span aria-hidden="true">·</span>
+              </>
+            )}
             <span className="font-mono">{asset.callsign}</span>
+            {asset.stale && (
+              <span
+                title="No recent report: the position may be out of date"
+                className="px-1.5 py-px rounded text-[10px] font-medium bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"
+              >
+                Stale
+              </span>
+            )}
           </div>
           <h2 className="mt-1 text-base font-semibold text-slate-900 dark:text-slate-100 truncate font-[var(--font-display)]">
             {asset.name}
@@ -145,7 +159,7 @@ export function AssetInspectorPanel({
               {isHeli ? 'ICAO24 Hex' : 'ETA'}
             </div>
             <div className="mt-0.5 text-sm font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">
-              {isHeli ? asset.identifier : asset.etaLabel}
+              {isHeli ? asset.identifier : (asset.etaLabel ?? '—')}
             </div>
           </div>
         </div>
@@ -178,12 +192,14 @@ export function AssetInspectorPanel({
           <div className="flex items-center justify-between gap-2">
             <span className="text-slate-500 dark:text-slate-400">Fleet Group</span>
             <span className="text-slate-900 dark:text-slate-100 text-right">
-              {asset.fleetGroup}
+              {asset.fleetGroup ?? '—'}
             </span>
           </div>
           <div className="flex items-center justify-between gap-2">
             <span className="text-slate-500 dark:text-slate-400">Operator</span>
-            <span className="text-slate-900 dark:text-slate-100 text-right">{asset.operator}</span>
+            <span className="text-slate-900 dark:text-slate-100 text-right">
+              {asset.operator ?? '—'}
+            </span>
           </div>
           <div className="flex items-center justify-between gap-2">
             <span className="text-slate-500 dark:text-slate-400">Status</span>
@@ -194,8 +210,19 @@ export function AssetInspectorPanel({
               <Radio className="w-3.5 h-3.5" />
               Feed Adapter
             </span>
-            <span className="font-mono text-slate-700 dark:text-slate-300">
-              {asset.sourceAdapter}
+            <span className="font-mono text-slate-700 dark:text-slate-300 truncate">
+              {source.label}
+            </span>
+          </div>
+          {source.attribution && (
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 text-right">
+              {source.attribution}
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-slate-500 dark:text-slate-400">Last Report</span>
+            <span className="font-mono tabular-nums text-slate-900 dark:text-slate-100">
+              {asset.ts ? new Date(asset.ts).toLocaleTimeString() : '—'}
             </span>
           </div>
         </div>

@@ -13,8 +13,6 @@ import type {
 import { sessionGuard } from '../layout/session.ts';
 import { upsertManagedSource } from './store.ts';
 
-const DEMO_AIS_PATH = '/api/v1/feeds/demo-ais';
-const isDemo = (url: string) => url === DEMO_AIS_PATH || url.startsWith(`${DEMO_AIS_PATH}?`);
 export const SOURCES_KEY = ['sources'];
 const sampleKey = (id: string) => ['sourceSample', id]; // not under SOURCES_KEY: a list refetch must not re-test
 
@@ -89,8 +87,8 @@ export const sourcesQuery = queryOptions({
     (await call(api.GET('/api/v1/sources', { params: { query: { limit: 200 } } }))).items,
 });
 
-// Tracks of an enabled source: its test sample, once per session. shortcut: a 3-track snapshot
-// until the worker streams source tracks (T-208); each test is an audited upstream call.
+// Test sample of an enabled source, once per session: the Manage APIs track count only (the map
+// shows the worker's live tracks over /api/v1/ws). Each test is an audited upstream call.
 export const sampleQuery = (s: SourceOut) =>
   queryOptions({
     queryKey: sampleKey(s.id),
@@ -127,10 +125,6 @@ export async function testApiSource(
   adapterKind?: string,
 ): Promise<FeedResult> {
   const url = endpointUrl.trim();
-  if (isDemo(url)) {
-    const demo = await call(api.GET('/api/v1/feeds/demo-ais'));
-    return { adapterType: demo.adapterType, tracks: demo.sample };
-  }
   if (domain === 'metocean') {
     throw new Error('Custom MetOcean endpoints are not supported yet. Use the MetOcean presets.');
   }
@@ -158,31 +152,6 @@ export async function testApiSource(
 const SIGNED_OUT = 'Signed out: source not added.';
 const toggleSource = (id: string) => call(api.POST('/api/v1/sources/{source_id}/toggle', path(id)));
 
-// Demo AIS (relative URL) cannot be stored: it stays a source of this browser only.
-async function addLocalDemo(
-  alias: string,
-  domain: ApiAdapterDomain,
-  endpointUrl: string,
-  id: string,
-) {
-  const current = sessionGuard();
-  const result = await testApiSource(endpointUrl, '', domain);
-  if (!current()) return SIGNED_OUT;
-  const tracks = mapNormalizedTracksToAssets(result.tracks, domainOf(domain), alias, id);
-  upsertManagedSource({
-    id,
-    alias,
-    domain,
-    endpointUrl,
-    adapterKind: 'ais_demo',
-    enabled: true,
-    tracks,
-    lastSyncedAt: new Date().toISOString(),
-    local: true,
-  });
-  return addedMessage(alias, tracks.length, 0, false, false);
-}
-
 // Add = create the real (disabled) source, test it, enable it when the test passes. The token is
 // sent once and never shown again. A failed test leaves the source saved but disabled.
 export async function addManagedApi(input: {
@@ -197,7 +166,6 @@ export async function addManagedApi(input: {
     throw new Error('Please enter an Alias before adding this API.');
   }
   const url = input.endpointUrl.trim();
-  if (isDemo(url)) return addLocalDemo(alias, input.domain, url, `api-${Date.now()}`);
   if (input.domain === 'metocean') {
     throw new Error('Custom MetOcean endpoints are not supported yet. Use the MetOcean presets.');
   }
@@ -236,9 +204,6 @@ export async function addFreePresetToMap(
   preset: FreeLiveApiPreset,
   managedApis: ManagedApiSource[],
 ): Promise<string> {
-  if (preset.adapterKind === 'ais_demo') {
-    return addLocalDemo(preset.defaultAlias, preset.domain, preset.endpointUrl, preset.id);
-  }
   if (preset.domain !== 'metocean') {
     const existing = managedApis.find((m) => !m.local && m.alias === preset.defaultAlias);
     if (!existing) {

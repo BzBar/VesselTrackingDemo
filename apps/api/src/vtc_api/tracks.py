@@ -10,7 +10,8 @@ WebSocket protocol, JSON text frames only:
   server: {"type": "tracks.snapshot", "tracks": [Track], "removed": [id], "truncated": bool}
           {"type": "tracks.delta", "ts": ms, "upserts": [Track], "stale": [id], "removed": [id]}
           {"type": "pong"} | {"type": "error", "message": str}
-          {"type": "alert.new", "alert": AlertOut}  (vtc_api.alerts; users with ALERTS_VIEW)
+          {"type": "alert.new" | "alert.updated", "alert": AlertOut}
+          (vtc_api.alerts; Redis `alerts.new` / `alerts.updated`; users with ALERTS_VIEW)
 A snapshot replaces the client's tracks; its `removed` lists ids sent before that are now
 outside. Deltas are coalesced per track and sent at most once per FLUSH_S, only for tracks
 inside the bbox; a track that leaves it is sent in `removed`.
@@ -56,6 +57,7 @@ from starlette.websockets import WebSocketDisconnect
 from vtc_domain.models import AssetDomain
 
 from vtc_api.alerts import CHANNEL as ALERTS_CHANNEL
+from vtc_api.alerts import UPDATED_CHANNEL as ALERTS_UPDATED_CHANNEL
 from vtc_api.alerts import AlertOut
 from vtc_api.auth import CurrentUser
 from vtc_api.rbac import Permission, permissions_of, require, require_ws
@@ -80,6 +82,7 @@ RATE_WINDOW_S, RATE_MAX = 10.0, 20  # inbound messages per connection
 MAX_MESSAGE_CHARS = 4096  # uvicorn --ws-max-size caps the frame itself
 RETRY_S = 1.0
 MAX_PENDING_ALERTS = 100  # per socket; older ones drop (GET /alerts has them all)
+ALERT_EVENTS = {ALERTS_CHANNEL: "alert.new", ALERTS_UPDATED_CHANNEL: "alert.updated"}
 
 
 class Track(BaseModel):
@@ -260,14 +263,14 @@ def parse_delta(data: str) -> Delta | None:
         return None
 
 
-def alert_frame(data: str) -> str | None:
-    """Validated alert.new frame for an `alerts.new` message, encoded once for every socket."""
+def alert_frame(data: str, event: str) -> str | None:
+    """Validated alert.new/alert.updated frame for an alerts message, encoded once for all."""
     try:
         alert = AlertOut.model_validate_json(data)
     except ValidationError:
         log.warning("bad_alert_message")
         return None
-    return f'{{"type":"alert.new","alert":{alert.model_dump_json()}}}'
+    return f'{{"type":"{event}","alert":{alert.model_dump_json()}}}'
 
 
 class Conn:
@@ -283,7 +286,7 @@ class Conn:
         self.removed: set[str] = set()
         self.backlog: list[Delta] | None = None  # deltas held while a snapshot loads
         self.resync = False  # the Hub missed deltas: send a fresh snapshot
-        self.alerts: deque[str] = deque(maxlen=MAX_PENDING_ALERTS)  # encoded alert.new frames
+        self.alerts: deque[str] = deque(maxlen=MAX_PENDING_ALERTS)  # encoded alert.* frames
         self.lock = asyncio.Lock()  # one send at a time, snapshot and deltas in order
 
     async def send(self, text: str) -> None:
@@ -344,7 +347,7 @@ class Conn:
             )
 
     def alert(self, frame: str) -> None:
-        """Queue an alert.new frame if the user may see alerts (called by the Hub, no awaits)."""
+        """Queue an alert frame if the user may see alerts (called by the Hub, no awaits)."""
         if Permission.ALERTS_VIEW in permissions_of(self.user.roles):
             self.alerts.append(frame)
 
@@ -412,7 +415,7 @@ class Conn:
 
 
 class Hub:
-    """The process's only `tracks.delta` and `alerts.new` subscriber, fanning each message out
+    """The process's only `tracks.delta` and `alerts.*` subscriber, fanning each message out
     to its sockets (alerts only to users holding ALERTS_VIEW; the socket needs MAP_VIEW)."""
 
     def __init__(self, redis_url: str) -> None:
@@ -428,12 +431,12 @@ class Hub:
         while True:
             try:
                 async with self.redis.pubsub(ignore_subscribe_messages=True) as pubsub:
-                    await pubsub.subscribe(DELTA_CHANNEL, ALERTS_CHANNEL)
+                    await pubsub.subscribe(DELTA_CHANNEL, *ALERT_EVENTS)
                     for conn in self.conns:  # deltas published while (re)connecting are lost
                         conn.resync = True
                     async for message in pubsub.listen():
-                        if message["channel"] == ALERTS_CHANNEL:
-                            if (frame := alert_frame(message["data"])) is not None:
+                        if event := ALERT_EVENTS.get(message["channel"]):
+                            if (frame := alert_frame(message["data"], event)) is not None:
                                 for conn in self.conns:
                                     conn.alert(frame)
                         elif (d := parse_delta(message["data"])) is not None:

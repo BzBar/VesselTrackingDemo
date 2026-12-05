@@ -3,17 +3,21 @@
 The worker (vtc_worker.geofencing) opens alerts and publishes each new one as AlertOut JSON on
 the Redis channel `alerts.new` (SPEC §5.4); the WebSocket gateway forwards it to sockets whose
 user holds ALERTS_VIEW as `{"type": "alert.new", "alert": AlertOut}` (SPEC §6.2 event name).
+Ack/resolve publish the changed AlertOut on `alerts.updated` after the commit; the gateway forwards
+it the same way as `{"type": "alert.updated", "alert": AlertOut}`, so other screens update live.
 Lifecycle: open -> acknowledged -> resolved, or open -> resolved. Repeating the transition an
-alert already made returns it unchanged; any other move is 409. Changes are audited in the same
-transaction.
+alert already made returns it unchanged (no event); any other move is 409. Changes are audited in
+the same transaction.
 """
 
 import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
+import structlog
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, FiniteFloat
+from redis.exceptions import RedisError
 from sqlalchemy import func, select
 from starlette.exceptions import HTTPException
 from vtc_domain.models import AlertSeverity, GeofenceRuleType
@@ -24,10 +28,12 @@ from vtc_api.crud import Limit, Offset, Page, lat_lon, paged
 from vtc_api.db.models import Alert, Geofence
 from vtc_api.rbac import Permission, require
 
+log = structlog.get_logger("vtc_api.alerts")
 router = APIRouter(prefix="/alerts", tags=["alerts"])
 Viewer = Annotated[CurrentUser, Depends(require(Permission.ALERTS_VIEW))]
 Handler = Annotated[CurrentUser, Depends(require(Permission.ALERTS_HANDLE))]
 CHANNEL = "alerts.new"
+UPDATED_CHANNEL = "alerts.updated"
 Status = Literal["open", "acknowledged", "resolved"]
 
 
@@ -119,6 +125,12 @@ async def transition(
             after={"status": target},
         )  # fmt: skip
         await db.commit()
+        alert = await fetch(db, alert_id)
+        try:
+            await request.app.state.redis.publish(UPDATED_CHANNEL, alert.model_dump_json())
+        except RedisError:  # committed: other screens catch up on their next GET /alerts
+            log.warning("alert_updated_publish_failed", alert_id=str(alert_id), exc_info=True)
+        return alert
     return await fetch(db, alert_id)
 
 

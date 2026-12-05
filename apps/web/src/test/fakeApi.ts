@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import type { Alert } from '../features/alerts/api.ts';
 
 // Fake same-origin API for component tests: routes "METHOD /path" to a JSON reply.
 export type Reply = { status?: number; body?: unknown; headers?: Record<string, string> };
@@ -62,3 +63,19 @@ export function clearCookies() {
     if (name) document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
   }
 }
+
+export const alertOut = (id: string, over: Partial<Alert> = {}): Alert => ({
+  id,
+  geofence_id: null,
+  geofence_name: 'Gulf block',
+  asset_id: null,
+  track_id: 'vessel:567000001',
+  rule_type: 'entry_exit',
+  severity: 'warning',
+  reason: 'Entered zone',
+  lat: 10.5,
+  lon: 101.5,
+  opened_at: '2026-12-05T00:00:00Z',
+  status: 'open',
+  ...over,
+});

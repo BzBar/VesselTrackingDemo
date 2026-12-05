@@ -18,8 +18,14 @@ const FLEET_GROUPS: Array<'ALL' | FleetGroup> = [
 ];
 
 // Live Operations: KPIs, filters, fleet roster and the alert feed. Reads the roster, never live
-// positions, so a track tick does not re-render it.
-export function OperationsTab({ canHandleAlerts }: { canHandleAlerts: boolean }) {
+// positions, so a track update does not re-render it.
+export function OperationsTab({
+  canViewAlerts,
+  canHandleAlerts,
+}: {
+  canViewAlerts: boolean;
+  canHandleAlerts: boolean;
+}) {
   const assets = useRoster();
   const selectedAssetId = useSelection((s) => s.selectedAssetId);
   const [searchQuery, setSearchQuery] = useState('');
@@ -38,7 +44,7 @@ export function OperationsTab({ canHandleAlerts }: { canHandleAlerts: boolean })
         asset.name.toLowerCase().includes(q) ||
         asset.callsign.toLowerCase().includes(q) ||
         asset.identifier.toLowerCase().includes(q) ||
-        asset.assetType.toLowerCase().includes(q)
+        (asset.assetType ?? '').toLowerCase().includes(q)
       );
     }
     return true;
@@ -153,7 +159,7 @@ export function OperationsTab({ canHandleAlerts }: { canHandleAlerts: boolean })
         )}
       </div>
 
-      <AlertFeed canHandleAlerts={canHandleAlerts} />
+      {canViewAlerts && <AlertFeed canHandleAlerts={canHandleAlerts} />}
     </div>
   );
 }

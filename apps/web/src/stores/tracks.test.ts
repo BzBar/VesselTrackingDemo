@@ -1,75 +1,54 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { TrackAsset } from '../types/tracking.ts';
-import {
-  advanceTracks,
-  cycleSimSpeed,
-  getLiveAsset,
-  resetTracks,
-  toggleSimRunning,
-  trackStore,
-} from './tracks.ts';
+import { applyTracks, getLiveAsset, resetTracks, trackStore } from './tracks.ts';
 
-// Due north at 60 kts: 12 s x simSpeed 2 = 0.4 NM per tick.
-const asset = (over: Partial<TrackAsset> = {}): TrackAsset =>
-  ({
-    id: 'v1',
-    lat: 10,
-    lon: 100,
-    headingDeg: 0,
-    baseSpeedKts: 60,
-    trail: [[10, 100]],
-    waypoints: [
-      [11, 100],
-      [10, 100],
-    ],
-    waypointIndex: 0,
-    ...over,
-  }) as TrackAsset;
+const track = (id: string, lat = 10, lon = 100, over: Partial<TrackAsset> = {}): TrackAsset =>
+  ({ id, lat, lon, trail: [], ...over }) as TrackAsset;
+const ids = () => trackStore.getState().assets.map((a) => a.id);
 
 afterEach(resetTracks);
 
 describe('track store', () => {
-  it('moves each asset toward its waypoint and extends the trail', () => {
-    trackStore.setState({ assets: [asset()], roster: [asset()] });
-    advanceTracks();
-    const [moved] = trackStore.getState().assets;
-    expect(moved.lat).toBeCloseTo(10 + 0.4 / 60, 4);
-    expect(moved.lon).toBeCloseTo(100, 6);
-    expect(moved.trail).toHaveLength(2);
+  it('a snapshot replaces every track', () => {
+    applyTracks([track('a'), track('b')], [], [], true);
+    applyTracks([track('b'), track('c')], [], [], true);
+    expect(ids()).toEqual(['b', 'c']);
   });
 
-  it('snaps to a reached waypoint and turns to the next one', () => {
-    trackStore.setState({ assets: [asset({ lat: 10.999 })] });
-    advanceTracks();
-    const [moved] = trackStore.getState().assets;
-    expect([moved.lat, moved.waypointIndex, Math.round(moved.headingDeg)]).toEqual([11, 1, 180]);
+  it('a delta upserts, marks stale and removes', () => {
+    applyTracks([track('a'), track('b'), track('c')], [], [], true);
+    applyTracks([track('a', 11), track('d')], ['b', 'unknown'], ['c']);
+    const { assets } = trackStore.getState();
+    expect(assets.map((a) => [a.id, a.lat, a.stale ?? false])).toEqual([
+      ['a', 11, false],
+      ['b', 10, true],
+      ['d', 10, false],
+    ]);
   });
 
-  it('keeps only the last 26 trail points', () => {
-    const trail = Array.from({ length: 26 }, (_, i): [number, number] => [i, i]);
-    trackStore.setState({ assets: [asset({ trail })] });
-    advanceTracks();
-    expect(trackStore.getState().assets[0].trail).toHaveLength(26);
-    expect(trackStore.getState().assets[0].trail[0]).toEqual([1, 1]);
+  it('builds a trail of the last 26 positions, kept across snapshots', () => {
+    for (let i = 0; i < 30; i++) applyTracks([track('a', i)], [], []);
+    applyTracks([track('a', 29)], [], [], true); // same position: no new point
+    const { trail } = getLiveAsset('a')!;
+    expect(trail).toHaveLength(26);
+    expect([trail[0], trail[25]]).toEqual([
+      [4, 100],
+      [29, 100],
+    ]);
   });
 
-  it('does not touch the roster on a tick', () => {
+  it('keeps the roster while only positions change', () => {
+    applyTracks([track('a')], [], [], true);
     const roster = trackStore.getState().roster;
-    advanceTracks();
+    applyTracks([track('a', 12)], ['a'], []);
     expect(trackStore.getState().roster).toBe(roster);
-    expect(trackStore.getState().assets).not.toBe(roster);
+    applyTracks([track('b')], [], []);
+    expect(trackStore.getState().roster.map((a) => a.id)).toEqual(['a', 'b']);
   });
 
   it('reads the live position of an asset', () => {
-    trackStore.setState({ assets: [asset({ lat: 12 })] });
+    applyTracks([track('v1', 12)], [], [], true);
     expect(getLiveAsset('v1')?.lat).toBe(12);
     expect(getLiveAsset('nope')).toBeUndefined();
-  });
-
-  it('toggles play/pause and cycles speed 1 -> 2 -> 5 -> 1', () => {
-    expect(trackStore.getState()).toMatchObject({ simRunning: true, simSpeed: 2 });
-    toggleSimRunning();
-    const speeds = [1, 2, 3].map(() => (cycleSimSpeed(), trackStore.getState().simSpeed));
-    expect([trackStore.getState().simRunning, ...speeds]).toEqual([false, 5, 1, 2]);
   });
 });

@@ -3,7 +3,6 @@ import { resetMap } from '../../stores/map.ts';
 import { resetSelection } from '../../stores/selection.ts';
 import { resetTracks } from '../../stores/tracks.ts';
 import { resetUi } from '../../stores/ui.ts';
-import { resetAlerts } from '../alerts/store.ts';
 import { resetGeofences } from '../geofences/store.ts';
 import { resetSources } from '../sources/store.ts';
 
@@ -26,7 +25,6 @@ export function resetClientState() {
     resetSelection,
     resetLayers,
     resetTracks,
-    resetAlerts,
     resetGeofences,
     resetSources,
   ].forEach((reset) => reset());

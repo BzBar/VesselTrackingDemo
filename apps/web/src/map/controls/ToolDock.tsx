@@ -1,18 +1,5 @@
-import {
-  Circle,
-  Lock,
-  Minus,
-  MousePointer,
-  Pause,
-  Pentagon,
-  Play,
-  Plus,
-  RotateCcw,
-  Ruler,
-} from 'lucide-react';
+import { Circle, Lock, Minus, MousePointer, Pentagon, Plus, RotateCcw, Ruler } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useShallow } from 'zustand/react/shallow';
-import { cycleSimSpeed, toggleSimRunning, useTracks } from '../../stores/tracks.ts';
 import type { MapToolMode } from '../../types/tracking.ts';
 import { useMap } from '../context.ts';
 
@@ -25,7 +12,7 @@ const TOOL_ACTIVE = 'bg-sky-600 dark:bg-cyan-500 text-white dark:text-slate-950'
 const ZOOM_CLASS =
   'p-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors';
 
-// Right-side dock: map tools, simulation playback and zoom.
+// Right-side dock: map tools and zoom.
 export function ToolDock({
   toolMode,
   canEditGeofences,
@@ -36,9 +23,6 @@ export function ToolDock({
   onSelectTool: (mode: MapToolMode) => void;
 }) {
   const map = useMap();
-  const { simRunning, simSpeed } = useTracks(
-    useShallow((s) => ({ simRunning: s.simRunning, simSpeed: s.simSpeed })),
-  );
   const drawTitle = (shape: string) =>
     canEditGeofences ? `Draw ${shape} Geofence` : 'Your role cannot draw geofences';
   const lockedIcon = (icon: ReactNode) =>
@@ -90,30 +74,6 @@ export function ToolDock({
             <span>{label}</span>
           </button>
         ))}
-      </div>
-
-      <div className={DOCK_CLASS}>
-        <button
-          type="button"
-          onClick={toggleSimRunning}
-          title={simRunning ? 'Pause Simulation' : 'Resume Simulation'}
-          className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
-        >
-          {simRunning ? (
-            <Pause className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-          ) : (
-            <Play className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-          )}
-          <span>{simRunning ? 'Pause' : 'Resume'}</span>
-        </button>
-        <button
-          type="button"
-          onClick={cycleSimSpeed}
-          title="Cycle simulation speed"
-          className="px-2.5 py-1 text-xs font-mono tabular-nums font-medium rounded text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 text-center"
-        >
-          {simSpeed}x
-        </button>
       </div>
 
       <div className="flex flex-col bg-white/95 dark:bg-[#0F172A]/95 border border-slate-200 dark:border-slate-800 rounded-md overflow-hidden shadow-sm">

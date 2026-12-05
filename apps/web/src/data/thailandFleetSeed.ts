@@ -700,16 +700,6 @@ export const FREE_LIVE_API_PRESETS: FreeLiveApiPreset[] = [
       'Keyless ADS-B Exchange v2-compatible JSON feed within 250 NM of central Gulf platforms.',
   },
   {
-    id: 'free-ais-demo-gulf',
-    defaultAlias: 'Standard AIS Gulf Vessels',
-    name: 'Standard AIS Demo Feed — Gulf Vessels',
-    domain: 'vessel',
-    adapterKind: 'ais_demo',
-    endpointUrl: '/api/v1/feeds/demo-ais',
-    description:
-      'Normalized standard AIS PositionReport JSON endpoint for testing live vessel ingestion.',
-  },
-  {
     id: 'free-openmeteo-marine',
     defaultAlias: 'Gulf MetOcean Waves & SST',
     name: 'Open-Meteo Marine — Gulf MetOcean Buoys',

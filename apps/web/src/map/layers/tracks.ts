@@ -1,7 +1,8 @@
+import { useQuery } from '@tanstack/react-query';
 import L from 'leaflet';
 import { useEffect, useMemo, useState } from 'react';
-import { useAlerts } from '../../features/alerts/store.ts';
-import { subscribeLiveAssets } from '../../features/tracks/assets.ts';
+import { alertsQuery } from '../../features/alerts/api.ts';
+import { sourceInfo, subscribeLiveAssets } from '../../features/tracks/assets.ts';
 import { selectAsset, useSelection } from '../../stores/selection.ts';
 import { useUi } from '../../stores/ui.ts';
 import type { TrackAsset } from '../../types/tracking.ts';
@@ -83,8 +84,17 @@ function buildAssetPopup(asset: TrackAsset): HTMLElement {
 
   const sub = document.createElement('div');
   sub.className = 'text-[11px] opacity-75';
-  sub.textContent = `${isHeli ? 'Helicopter' : 'Vessel'} · ${asset.assetType} · ${asset.fleetGroup}`;
+  sub.textContent = [
+    isHeli ? 'Helicopter' : 'Vessel',
+    asset.assetType,
+    asset.fleetGroup,
+    asset.stale ? 'STALE' : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   root.appendChild(sub);
+
+  const source = sourceInfo(asset.sourceAdapter);
 
   root.appendChild(
     popupRows([
@@ -94,6 +104,8 @@ function buildAssetPopup(asset: TrackAsset): HTMLElement {
       ['Destination', asset.destination],
       ['Status', asset.navStatus],
       ['Position', formatCoordinate(asset.lat, asset.lon, 'dd')],
+      ['Last report', asset.ts ? new Date(asset.ts).toLocaleTimeString() : '—'],
+      ['Source', source.attribution ? `${source.label} (${source.attribution})` : source.label],
     ]),
   );
   return root;
@@ -107,23 +119,28 @@ const assetIcon = (asset: TrackAsset, selected: boolean, alerting: boolean, isDa
     iconAnchor: [18, 18],
   });
 
+const STALE_OPACITY = 0.4; // no report for a while: the position is a guess
+
 interface MarkerEntry {
   marker: L.Marker;
   visualKey: string;
   asset: TrackAsset;
 }
 
-// Unacknowledged alerts ring their asset.
+// Open alerts ring their track. Reads the cached list only: ServerSync loads it (alerts:view).
 export function useAlertingAssetIds(): Set<string> {
-  const alerts = useAlerts((s) => s.alerts);
+  const alerts = useQuery({ ...alertsQuery, enabled: false }).data;
   return useMemo(
-    () => new Set(alerts.filter((a) => !a.acknowledged).map((a) => a.assetId)),
+    () =>
+      new Set(
+        (alerts ?? []).flatMap((a) => (a.status === 'open' && a.track_id ? [a.track_id] : [])),
+      ),
     [alerts],
   );
 }
 
-// Asset markers move imperatively on each tick (no React render). Markers are kept across
-// ticks so the helicopter rotor animation and open popups survive.
+// Asset markers move imperatively on each update (no React render). Markers are kept across
+// updates so the helicopter rotor animation and open popups survive.
 export function TracksLayer() {
   const map = useMap();
   const selectedAssetId = useSelection((s) => s.selectedAssetId);
@@ -158,6 +175,7 @@ export function TracksLayer() {
             const marker = L.marker([asset.lat, asset.lon], {
               icon: assetIcon(asset, selected, isAlerting, isDark),
               zIndexOffset: asset.domain === 'helicopter' ? 600 : 400,
+              opacity: asset.stale ? STALE_OPACITY : 1,
             }).addTo(group);
             const created: MarkerEntry = { marker, visualKey, asset };
             marker.bindPopup(() => buildAssetPopup(created.asset), {
@@ -169,7 +187,9 @@ export function TracksLayer() {
             continue;
           }
           entry.asset = asset;
-          entry.marker.setLatLng([asset.lat, asset.lon]);
+          entry.marker
+            .setLatLng([asset.lat, asset.lon])
+            .setOpacity(asset.stale ? STALE_OPACITY : 1);
           if (entry.visualKey !== visualKey) {
             entry.marker.setIcon(assetIcon(asset, selected, isAlerting, isDark));
             entry.visualKey = visualKey;

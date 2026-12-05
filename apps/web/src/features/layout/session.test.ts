@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useLayers } from '../../stores/layers.ts';
 import { addArcGisLayer } from '../gis/actions.ts';
 import { addManagedApi } from '../sources/api.ts';
-import { useSources } from '../sources/store.ts';
 import { resetClientState } from './session.ts';
 
 // Every API reply waits until release(): lets a test sign out while a request is in flight.
@@ -27,24 +26,27 @@ function slowApi(bodies: Record<string, unknown>) {
   return () => release();
 }
 
+const SOURCE = { id: 's1', alias: 'A', domain: 'vessel', enabled: false };
+const INPUT = {
+  alias: 'A',
+  domain: 'vessel' as const,
+  endpointUrl: 'https://ais.example.test/v1',
+  authToken: '',
+};
+
 afterEach(() => {
   vi.unstubAllGlobals();
   resetClientState();
 });
 
 describe('sign-out during an in-flight action', () => {
-  it('drops a source whose test returns after the reset', async () => {
-    const release = slowApi({ '/api/v1/feeds/demo-ais': { adapterType: 'ais_demo', sample: [] } });
-    const pending = addManagedApi({
-      alias: 'A',
-      domain: 'vessel',
-      endpointUrl: '/api/v1/feeds/demo-ais',
-      authToken: '',
-    });
+  it('stops adding a source whose create returns after the reset', async () => {
+    const release = slowApi({ '/api/v1/sources': SOURCE });
+    const pending = addManagedApi(INPUT);
     resetClientState();
     release();
-    await pending;
-    expect(useSources.getState().managedApis).toEqual([]);
+    expect(await pending).toBe('Signed out: source not added.');
+    expect(paths).not.toContain('/api/v1/sources/s1/test');
   });
 
   it('does not store an ArcGIS layer whose probe returns after the reset', async () => {
@@ -58,15 +60,13 @@ describe('sign-out during an in-flight action', () => {
   });
 
   it('still adds when the session did not change', async () => {
-    const release = slowApi({ '/api/v1/feeds/demo-ais': { adapterType: 'ais_demo', sample: [] } });
-    const pending = addManagedApi({
-      alias: 'A',
-      domain: 'vessel',
-      endpointUrl: '/api/v1/feeds/demo-ais',
-      authToken: '',
+    const release = slowApi({
+      '/api/v1/sources': SOURCE,
+      '/api/v1/sources/s1/test': { adapterType: 'custom_json', sample: [] },
     });
+    const pending = addManagedApi(INPUT);
     release();
-    await pending;
-    expect(useSources.getState().managedApis.map((m) => m.alias)).toEqual(['A']);
+    expect(await pending).toMatch(/^Added "A"/);
+    expect(paths).toContain('/api/v1/sources/s1/toggle');
   });
 });

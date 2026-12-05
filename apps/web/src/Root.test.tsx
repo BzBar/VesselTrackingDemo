@@ -4,14 +4,15 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { queryClient } from './api/client.ts';
 import { INITIAL_GEOFENCES } from './data/thailandFleetSeed.ts';
-import { recordAlerts, useAlerts } from './features/alerts/store.ts';
+import { ALERTS_KEY } from './features/alerts/api.ts';
 import { useGeofences } from './features/geofences/store.ts';
 import { addManagedSource, useSources } from './features/sources/store.ts';
 import { selectAsset, useSelection } from './stores/selection.ts';
 import { setActiveTab, useUi } from './stores/ui.ts';
-import type { ManagedApiSource, SpatialAlertEvent } from './types/tracking.ts';
+import type { ManagedApiSource } from './types/tracking.ts';
 import { Root } from './Root.tsx';
 import {
+  alertOut,
   clearCookies,
   fakeApi,
   SYSTEM_ADMIN,
@@ -33,6 +34,7 @@ const signedIn = (me: unknown): Routes => ({
   'GET /api/v1/weather/wind': { status: 503, body: {} },
   'GET /api/v1/weather/marine': { body: { stations: [] } },
   'GET /api/v1/weather/radar': { body: { tileUrl: null } },
+  'GET /api/v1/alerts': { body: { items: [alertOut('a1')], total: 1, limit: 100, offset: 0 } },
 });
 
 function renderRoot() {
@@ -112,7 +114,9 @@ describe('Root', () => {
     for (const label of ['Geofences & Rules', 'GIS & Basemaps', 'API Adapters', 'Users']) {
       expect(screen.queryByText(label)).toBeNull();
     }
-    expect(screen.queryByText('Acknowledge All')).toBeNull();
+    expect(await screen.findByText('Entered zone')).toBeTruthy(); // alerts:view lists alerts
+    expect(screen.queryByText('Acknowledge')).toBeNull();
+    expect(screen.queryByText('Resolve')).toBeNull();
   });
 
   it('system admin sees every tab and can open the users screen', async () => {
@@ -163,10 +167,6 @@ describe('Root', () => {
       selectAsset('x');
       useGeofences.setState({ geofences: INITIAL_GEOFENCES });
       addManagedSource({ id: 's1', enabled: true, tracks: [] } as unknown as ManagedApiSource);
-      recordAlerts(
-        [{ id: 'a1', timestamp: new Date().toISOString() } as SpatialAlertEvent],
-        Date.now(),
-      );
     });
     fireEvent.click(signOut);
     expect(await screen.findByRole('button', { name: /sign in/i })).toBeTruthy();
@@ -175,7 +175,7 @@ describe('Root', () => {
     expect(useSelection.getState().selectedAssetId).toBeNull();
     expect(useGeofences.getState().geofences).toEqual([]);
     expect(useSources.getState().managedApis).toEqual([]);
-    expect(useAlerts.getState().alerts).toEqual([]);
+    expect(queryClient.getQueryData(ALERTS_KEY)).toBeUndefined(); // server state dropped
   });
 
   it('returns to the login page when any call gets 401', async () => {

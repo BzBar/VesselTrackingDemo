@@ -1,78 +1,58 @@
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
-import { INITIAL_FLEET } from '../data/thailandFleetSeed.ts';
 import type { TrackAsset } from '../types/tracking.ts';
-import {
-  computeBearingDeg,
-  haversineDistanceNm,
-  movePointAlongBearing,
-} from '../utils/spatialMath.ts';
 
 interface TrackState {
-  // Live positions: replaced on every tick. Only the map and the inspector subscribe to this.
+  // Live positions from the server (features/tracks/live.ts): replaced on every message. Only the
+  // map and the inspector subscribe to this.
   assets: TrackAsset[];
-  // Same assets with the positions they had when the set last changed. A tick never replaces it,
-  // so lists (drawer roster, rule targets) do not re-render per tick.
+  // Same assets with the positions they had when the set of tracks last changed. A position
+  // update never replaces it, so lists (drawer roster, rule targets) do not re-render per message.
   roster: TrackAsset[];
-  simRunning: boolean;
-  simSpeed: number;
 }
 
-const initial = (): TrackState => ({
-  assets: INITIAL_FLEET,
-  roster: INITIAL_FLEET,
-  simRunning: true,
-  simSpeed: 2,
-});
+const TRAIL_POINTS = 26;
+const initial = (): TrackState => ({ assets: [], roster: [] });
 
-// Vanilla store: ticks write here outside React; components read it through narrow selectors.
+// Vanilla store: the socket writes here outside React; components read it through narrow selectors.
 export const trackStore = createStore<TrackState>()(initial);
 export const useTracks = <T>(selector: (s: TrackState) => T): T => useStore(trackStore, selector);
 export const resetTracks = () => trackStore.setState(initial(), true);
 
 export const getLiveAsset = (id: string) => trackStore.getState().assets.find((a) => a.id === id);
-export const toggleSimRunning = () => trackStore.setState((s) => ({ simRunning: !s.simRunning }));
-export const cycleSimSpeed = () =>
-  trackStore.setState((s) => ({ simSpeed: s.simSpeed === 1 ? 2 : s.simSpeed === 2 ? 5 : 1 }));
 
-function advanceAsset(asset: TrackAsset, simSpeed: number): TrackAsset {
-  const targetWp = asset.waypoints[asset.waypointIndex];
-  if (!targetWp) return asset;
-
-  const distToWpNm = haversineDistanceNm(asset.lat, asset.lon, targetWp[0], targetWp[1]);
-
-  // Advance distance scaled for crisp visible motion on Gulf scale
-  const stepSeconds = 12 * simSpeed;
-  const stepNm = (asset.baseSpeedKts * stepSeconds) / 3600;
-
-  let nextLat: number;
-  let nextLon: number;
-  let nextWpIndex = asset.waypointIndex;
-  let heading: number;
-
-  if (distToWpNm <= stepNm) {
-    nextLat = targetWp[0];
-    nextLon = targetWp[1];
-    nextWpIndex = (asset.waypointIndex + 1) % asset.waypoints.length;
-    const upcoming = asset.waypoints[nextWpIndex];
-    heading = computeBearingDeg(nextLat, nextLon, upcoming[0], upcoming[1]);
-  } else {
-    heading = computeBearingDeg(asset.lat, asset.lon, targetWp[0], targetWp[1]);
-    [nextLat, nextLon] = movePointAlongBearing(asset.lat, asset.lon, heading, stepNm);
-  }
-
-  const nextTrail = [...asset.trail, [nextLat, nextLon] as [number, number]].slice(-26);
-
+// The trail is this browser's: positions seen since it subscribed, a point per change.
+function withTrail(next: TrackAsset, prev: TrackAsset | undefined): TrackAsset {
+  const trail = prev?.trail ?? [];
+  const last = trail.at(-1);
+  const moved = !last || last[0] !== next.lat || last[1] !== next.lon;
   return {
-    ...asset,
-    lat: nextLat,
-    lon: nextLon,
-    headingDeg: heading,
-    waypointIndex: nextWpIndex,
-    trail: nextTrail,
+    ...next,
+    trail: moved
+      ? [...trail, [next.lat, next.lon] as [number, number]].slice(-TRAIL_POINTS)
+      : trail,
   };
 }
 
-// One simulation tick (SPEC §2.4.1): step = baseSpeedKts x 12 s x simSpeed, trail of 26 points.
-export const advanceTracks = () =>
-  trackStore.setState((s) => ({ assets: s.assets.map((a) => advanceAsset(a, s.simSpeed)) }));
+// Server protocol (vtc_api.tracks): a snapshot (`replace`) holds every track in the bbox; a delta
+// upserts tracks, flags stale ones and drops removed ones.
+export function applyTracks(
+  upserts: TrackAsset[],
+  stale: string[],
+  removed: string[],
+  replace = false,
+) {
+  trackStore.setState((s) => {
+    const prev = new Map(s.assets.map((a) => [a.id, a]));
+    const next = new Map(replace ? [] : prev);
+    for (const t of upserts) next.set(t.id, withTrail(t, prev.get(t.id)));
+    for (const id of stale) {
+      const t = next.get(id);
+      if (t) next.set(id, { ...t, stale: true });
+    }
+    for (const id of removed) next.delete(id);
+    const assets = [...next.values()];
+    const sameSet = assets.length === prev.size && assets.every((a) => prev.has(a.id));
+    return { assets, roster: sameSet ? s.roster : assets };
+  });
+}

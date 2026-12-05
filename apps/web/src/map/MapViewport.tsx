@@ -1,6 +1,7 @@
 import L from 'leaflet';
 import { useEffect, useRef, useState } from 'react';
 import { THAILAND_BOUNDS } from '../data/thailandFleetSeed.ts';
+import { LiveFeed } from '../features/tracks/live.ts';
 import { setLiveMapView, useMapStore } from '../stores/map.ts';
 import { selectTool as pickTool, useUi } from '../stores/ui.ts';
 import type { MapToolMode } from '../types/tracking.ts';
@@ -86,6 +87,7 @@ export function MapViewport({ canEditGeofences }: { canEditGeofences: boolean })
       <div ref={containerRef} className="w-full h-full" />
       {map && (
         <MapContext.Provider value={map}>
+          <LiveFeed />
           <BasemapLayer />
           <SeamarksLayer />
           <RadarLayer />
