@@ -1,0 +1,192 @@
+import type L from 'leaflet';
+import type { TrackAsset } from '../../types/tracking.ts';
+
+// Track icons drawn on a canvas (T-305): the old 36 px SVG shapes, pre-rendered once per style
+// into sprites and rotated by heading at draw time.
+
+const RED = '#EF4444';
+const STALE_ALPHA = 0.4; // no report for a while: the position is a guess
+
+export interface TrackStyle {
+  fill: string;
+  stroke: string;
+  rotor: string;
+  ring: string | null; // alert (dashed) or selection ring colour
+  alpha: number;
+}
+
+export function trackStyle(
+  asset: TrackAsset,
+  selected: boolean,
+  alerting: boolean,
+  isDark: boolean,
+): TrackStyle {
+  const accent = isDark ? '#22D3EE' : '#0284C7';
+  const heli = asset.domain === 'helicopter';
+  const fill = alerting
+    ? RED
+    : heli
+      ? isDark
+        ? '#34D399'
+        : '#059669'
+      : asset.assetType === 'Tanker'
+        ? '#F59E0B'
+        : asset.assetType === 'Patrol'
+          ? '#A855F7'
+          : accent;
+  return {
+    fill,
+    stroke: isDark ? '#090E1A' : '#FFFFFF',
+    rotor: alerting ? '#FCA5A5' : isDark ? '#A7F3D0' : '#047857',
+    ring: alerting ? RED : selected ? accent : null,
+    alpha: asset.stale ? STALE_ALPHA : 1,
+  };
+}
+
+const ICON = 36;
+const sprites = new Map<string, HTMLCanvasElement>();
+
+const line = (ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number) => {
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
+};
+
+function sprite(heli: boolean, s: TrackStyle, dpr: number): HTMLCanvasElement {
+  const key = `${heli}|${s.fill}|${s.stroke}|${s.rotor}|${s.ring}|${dpr}`;
+  const cached = sprites.get(key);
+  if (cached) return cached;
+  const c = document.createElement('canvas');
+  c.width = c.height = Math.ceil(ICON * dpr);
+  sprites.set(key, c);
+  const ctx = c.getContext('2d');
+  if (!ctx) return c;
+  ctx.scale(dpr, dpr);
+  ctx.lineJoin = ctx.lineCap = 'round';
+  if (s.ring) {
+    ctx.beginPath();
+    ctx.arc(18, 18, s.ring === RED ? 16 : 15, 0, Math.PI * 2);
+    ctx.setLineDash(s.ring === RED ? [3, 2] : []);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = s.ring;
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  ctx.fillStyle = s.fill;
+  ctx.strokeStyle = s.stroke;
+  if (!heli) {
+    const hull = new Path2D('M18 6 L24 25 L18 22 L12 25 Z');
+    ctx.fill(hull);
+    ctx.lineWidth = 1.4;
+    ctx.stroke(hull);
+    return c;
+  }
+  ctx.strokeStyle = s.fill;
+  ctx.lineWidth = 1.2;
+  line(ctx, 12.5, 11, 12.5, 20);
+  line(ctx, 23.5, 11, 23.5, 20);
+  ctx.lineWidth = 1;
+  line(ctx, 12.5, 14, 15, 14);
+  line(ctx, 21, 14, 23.5, 14);
+  const body = new Path2D(
+    'M18 8 C20.4 8 21.5 11.2 21.5 15 C21.5 17.8 20.1 19.6 19.1 20.4 L19.1 26.5 L21.8 27.6 L21.8 28.9 L18 28 L14.2 28.9 L14.2 27.6 L16.9 26.5 L16.9 20.4 C15.9 19.6 14.5 17.8 14.5 15 C14.5 11.2 15.6 8 18 8 Z',
+  );
+  ctx.fill(body);
+  ctx.strokeStyle = s.stroke;
+  ctx.lineWidth = 1.1;
+  ctx.stroke(body);
+  ctx.globalAlpha = 0.7;
+  ctx.fillStyle = s.stroke;
+  ctx.fill(new Path2D('M16.2 10.6 C17 9.7 19 9.7 19.8 10.6 L20.1 12.6 L15.9 12.6 Z'));
+  ctx.globalAlpha = 1;
+  // Static rotor: a spinning one would force a redraw every frame.
+  ctx.strokeStyle = s.rotor;
+  ctx.lineWidth = 1.6;
+  line(ctx, 8, 15, 28, 15);
+  line(ctx, 18, 5, 18, 25);
+  ctx.beginPath();
+  ctx.arc(18, 15, 2, 0, Math.PI * 2);
+  ctx.fillStyle = s.stroke;
+  ctx.fill();
+  return c;
+}
+
+export interface HitPoint {
+  id: string;
+  x: number;
+  y: number;
+}
+export type HitGrid = Map<string, HitPoint[]>;
+
+// Rotation-invariant: the hull reaches 12 px from the icon centre at any heading.
+const HIT_RADIUS = 14;
+const CELL = 32; // >= HIT_RADIUS, so the 3x3 cells around a point cover every candidate
+
+const cellKey = (cx: number, cy: number) => `${cx},${cy}`;
+
+export function buildHitGrid(points: HitPoint[]): HitGrid {
+  const grid: HitGrid = new Map();
+  for (const p of points) {
+    const key = cellKey(Math.floor(p.x / CELL), Math.floor(p.y / CELL));
+    const cell = grid.get(key);
+    if (cell) cell.push(p);
+    else grid.set(key, [p]);
+  }
+  return grid;
+}
+
+// Id of the icon whose centre is nearest to (x, y) within the hit radius, or null.
+export function hitTest(grid: HitGrid, x: number, y: number): string | null {
+  const cx = Math.floor(x / CELL);
+  const cy = Math.floor(y / CELL);
+  let best: string | null = null;
+  let bestD = HIT_RADIUS * HIT_RADIUS;
+  for (let dx = -1; dx <= 1; dx++)
+    for (let dy = -1; dy <= 1; dy++)
+      for (const p of grid.get(cellKey(cx + dx, cy + dy)) ?? []) {
+        const d = (p.x - x) ** 2 + (p.y - y) ** 2;
+        if (d <= bestD) {
+          bestD = d;
+          best = p.id;
+        }
+      }
+  return best;
+}
+
+export interface TrackView {
+  assets: TrackAsset[];
+  selected: string | null;
+  alerting: Set<string>;
+  isDark: boolean;
+}
+
+const MARGIN = ICON;
+
+// Draws vessels, then helicopters on top, skipping off-screen ones. Returns the hit grid.
+export function drawTracks(
+  ctx: CanvasRenderingContext2D,
+  map: L.Map,
+  size: L.Point,
+  dpr: number,
+  view: TrackView,
+): HitGrid {
+  const points: HitPoint[] = [];
+  for (const heli of [false, true])
+    for (const a of view.assets) {
+      if ((a.domain === 'helicopter') !== heli) continue;
+      const p = map.latLngToContainerPoint([a.lat, a.lon]);
+      if (p.x < -MARGIN || p.y < -MARGIN || p.x > size.x + MARGIN || p.y > size.y + MARGIN)
+        continue;
+      points.push({ id: a.id, x: p.x, y: p.y });
+      const s = trackStyle(a, a.id === view.selected, view.alerting.has(a.id), view.isDark);
+      const rad = (a.headingDeg * Math.PI) / 180;
+      const cos = Math.cos(rad) * dpr;
+      const sin = Math.sin(rad) * dpr;
+      ctx.globalAlpha = s.alpha;
+      ctx.setTransform(cos, sin, -sin, cos, p.x * dpr, p.y * dpr);
+      ctx.drawImage(sprite(heli, s, dpr), -ICON / 2, -ICON / 2, ICON, ICON);
+    }
+  ctx.globalAlpha = 1;
+  return buildHitGrid(points);
+}

@@ -71,17 +71,7 @@
   background: rgba(71, 85, 105, 0.6);
 }
 
-@keyframes heli-rotor-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.heli-rotor-spin {
-  transform-box: view-box;
-  transform-origin: 18px 15px;
-  animation: heli-rotor-spin 0.42s linear infinite;
+/* Hovering a canvas-drawn track (map/layers/tracks.ts); tool cursors set inline still win. */
+.leaflet-container.track-hover {
+  cursor: pointer;
 }

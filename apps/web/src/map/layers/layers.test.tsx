@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup } from '@testing-library/react';
 import L from 'leaflet';
-import { Profiler, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   INITIAL_FLEET,
@@ -13,12 +13,13 @@ import { useGeofences } from '../../features/geofences/store.ts';
 import { resetClientState } from '../../features/layout/session.ts';
 import { addGisLayer, toggleWeatherLayer } from '../../stores/layers.ts';
 import { toggleSeamarks } from '../../stores/map.ts';
-import { selectAsset } from '../../stores/selection.ts';
+import { selectAsset, toggleFollow, useSelection } from '../../stores/selection.ts';
 import { applyTracks, trackStore } from '../../stores/tracks.ts';
 import { setToolMode, useUi } from '../../stores/ui.ts';
 import { countLayers, createTestMap, renderOnMap } from '../../test/leafletMap.tsx';
 import type { MetOceanStation } from '../../types/tracking.ts';
 import { DrawTool } from '../tools/draw.tsx';
+import { FollowTool } from '../tools/follow.ts';
 import { DEFAULT_MEASURE_OPTIONS, MeasureTool } from '../tools/measure.tsx';
 import { FacilitiesLayer } from './facilities.ts';
 import { GeofencesLayer } from './geofences.ts';
@@ -125,50 +126,139 @@ describe('map layers add their Leaflet objects and remove them on unmount', () =
   });
 });
 
-describe('tracks layer', () => {
-  const markerOf = (id: string) => {
-    const asset = trackStore.getState().assets.find((a) => a.id === id)!;
-    let found: L.Marker | undefined;
-    map.eachLayer((l) => {
-      if (l instanceof L.Marker && l.getLatLng().equals([asset.lat, asset.lon])) found = l;
+describe('tracks layer (canvas)', () => {
+  // A 2D context whose methods are spies; rAF frames run only when the test flushes them.
+  let ctx: Record<string, ReturnType<typeof vi.fn>>;
+  let frames: FrameRequestCallback[];
+  const flush = () => act(() => frames.splice(0).forEach((f) => f(0)));
+  const draws = () => ctx.clearRect.mock.calls.length;
+
+  beforeEach(() => {
+    ctx = new Proxy({} as Record<string, ReturnType<typeof vi.fn>>, {
+      get: (t, k: string) => (t[k] ??= vi.fn()),
     });
-    return found;
-  };
-
-  it('moves markers on an update without re-rendering React, keeping the same marker', () => {
-    let renders = 0;
-    renderOnMap(
-      map,
-      withQueries(
-        <Profiler id="tracks" onRender={() => renders++}>
-          <TracksLayer />
-        </Profiler>,
-      ),
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+      ctx as unknown as CanvasRenderingContext2D,
     );
+    frames = [];
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));
+    vi.stubGlobal('cancelAnimationFrame', () => frames.splice(0));
+    vi.stubGlobal('Path2D', vi.fn());
+    // jsdom maps have no size: put one track on the map centre, i.e. container point (0, 0).
+    const [first] = trackStore.getState().assets;
+    const c = map.getCenter();
+    applyTracks(
+      [{ ...first, lat: c.lat, lon: c.lng, name: '<img src=x onerror=alert(1)>' }],
+      [],
+      [],
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const at = (type: string, x: number, y: number) =>
+    act(() => {
+      map
+        .getContainer()
+        .dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true }));
+    });
+
+  it('batches many store updates into one draw per frame, and skips frames with no change', () => {
+    renderOnMap(map, withQueries(<TracksLayer />));
+    flush();
+    const before = draws();
     const [asset] = trackStore.getState().assets;
-    const id = asset.id;
-    const marker = markerOf(id);
-    expect(marker).toBeDefined();
-    const rendersBefore = renders;
+    act(() => {
+      applyTracks([{ ...asset, headingDeg: 10 }], [], []);
+      applyTracks([{ ...asset, headingDeg: 20 }], [], []);
+      applyTracks([{ ...asset, headingDeg: 30 }], [], []);
+    });
+    expect(frames).toHaveLength(1);
+    flush();
+    expect(draws()).toBe(before + 1);
+    flush();
+    expect(draws()).toBe(before + 1);
+  });
+
+  it('click on a track selects it and opens a text-only popup; the map click does not fire', () => {
+    renderOnMap(map, withQueries(<TracksLayer />));
+    flush();
+    const mapClick = vi.fn();
+    map.on('click', mapClick);
+    const id = trackStore.getState().assets[0].id;
+    at('click', 3, 2);
+    expect(useSelection.getState().selectedAssetId).toBe(id);
+    const popup = document.querySelector('.leaflet-popup-content')!;
+    expect(popup.textContent).toContain('<img src=x onerror=alert(1)>');
+    expect(popup.querySelector('img')).toBeNull();
+    expect(mapClick).not.toHaveBeenCalled();
+    at('click', 300, 300);
+    expect(mapClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a pointer cursor only while hovering a track', () => {
+    renderOnMap(map, withQueries(<TracksLayer />));
+    flush();
+    const container = map.getContainer();
+    at('mousemove', 2, 2);
+    expect(container.classList.contains('track-hover')).toBe(true);
+    at('mousemove', 300, 300);
+    expect(container.classList.contains('track-hover')).toBe(false);
+  });
+
+  it('redraws when the selection changes', () => {
+    renderOnMap(map, withQueries(<TracksLayer />));
+    flush();
+    const before = draws();
+    act(() => selectAsset(trackStore.getState().assets[1].id));
+    flush();
+    expect(draws()).toBe(before + 1);
+  });
+
+  it('unmount removes canvas, listeners and popup and stops drawing', () => {
+    const moves = map.listens('move');
+    const view = renderOnMap(map, withQueries(<TracksLayer />));
+    flush();
+    at('click', 0, 0);
+    expect(document.querySelector('.leaflet-popup')).not.toBeNull();
+    view.unmount();
+    expect(map.listens('move')).toBe(moves);
+    expect(map.getContainer().querySelector('canvas')).toBeNull();
+    expect(document.querySelector('.leaflet-popup')).toBeNull();
+    act(() => selectAsset(trackStore.getState().assets[2].id));
+    at('click', 0, 0);
+    expect(useSelection.getState().selectedAssetId).toBe(trackStore.getState().assets[2].id);
+    const before = draws();
+    act(() => applyTracks([trackStore.getState().assets[0]], [], []));
+    flush();
+    expect(draws()).toBe(before);
+  });
+
+  it('trails: one path per track, batched per frame, removed on unmount', () => {
+    const [asset] = trackStore.getState().assets;
     act(() => applyTracks([{ ...asset, lat: asset.lat + 0.01 }], [], []));
-    expect(renders).toBe(rendersBefore);
-    expect(markerOf(id)).toBe(marker);
+    const view = renderOnMap(map, <TrailsLayer />);
+    flush();
+    const strokes = ctx.stroke.mock.calls.length;
+    expect(strokes).toBeGreaterThan(0);
+    expect(strokes).toBeLessThanOrEqual(trackStore.getState().assets.length);
+    view.unmount();
+    expect(map.getContainer().querySelector('canvas')).toBeNull();
   });
+});
 
-  it('keeps markers when the selection changes', () => {
-    renderOnMap(map, withQueries(<TracksLayer />));
-    const id = trackStore.getState().assets[0].id;
-    const marker = markerOf(id);
-    act(() => selectAsset(id));
-    expect(markerOf(id)).toBe(marker);
-  });
-
-  it('dims stale tracks', () => {
-    renderOnMap(map, withQueries(<TracksLayer />));
-    const id = trackStore.getState().assets[0].id;
-    expect(markerOf(id)?.options.opacity).toBe(1);
-    act(() => applyTracks([], [id], []));
-    expect(markerOf(id)?.options.opacity).toBe(0.4);
+describe('follow tool', () => {
+  it('pans to the followed track on each update and stops after unmount', () => {
+    const panTo = vi.spyOn(map, 'panTo');
+    const [asset] = trackStore.getState().assets;
+    act(() => toggleFollow(asset.id));
+    const view = renderOnMap(map, <FollowTool />);
+    expect(panTo).toHaveBeenLastCalledWith([asset.lat, asset.lon], expect.anything());
+    act(() => applyTracks([{ ...asset, lat: asset.lat + 0.1 }], [], []));
+    expect(panTo).toHaveBeenLastCalledWith([asset.lat + 0.1, asset.lon], expect.anything());
+    const calls = panTo.mock.calls.length;
+    view.unmount();
+    act(() => applyTracks([{ ...asset, lat: asset.lat + 0.2 }], [], []));
+    expect(panTo).toHaveBeenCalledTimes(calls);
   });
 });
 

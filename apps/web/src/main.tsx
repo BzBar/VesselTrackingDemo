@@ -1,4 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
+import { lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/dm-sans/opsz.css';
 import '@fontsource-variable/dm-sans/opsz-italic.css';
@@ -13,8 +14,20 @@ import { queryClient } from './api/client.ts';
 import { Root } from './Root.tsx';
 import './index.css';
 
+// Track renderer benchmark (T-305), dev server only: the production build drops this branch.
+const TrackBench =
+  import.meta.env.DEV && new URLSearchParams(location.search).get('bench') === '1'
+    ? lazy(() => import('./bench/TrackBench.tsx'))
+    : null;
+
 createRoot(document.getElementById('root') as HTMLElement).render(
   <QueryClientProvider client={queryClient}>
-    <Root />
+    {TrackBench ? (
+      <Suspense fallback={null}>
+        <TrackBench />
+      </Suspense>
+    ) : (
+      <Root />
+    )}
   </QueryClientProvider>,
 );
