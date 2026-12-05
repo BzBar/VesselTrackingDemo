@@ -27,6 +27,7 @@ from vtc_api.net.safe_fetch import (
     SafeResponse,
     safe_fetch,
     system_resolve,
+    vet_internal,
 )
 
 EGRESS = "api.open-meteo.com,*.rainviewer.com"
@@ -150,6 +151,32 @@ async def test_numeric_ipv4_forms_resolve_to_loopback_and_are_blocked(host: str)
     with pytest.raises(SafeFetchError) as err:
         await safe_fetch(f"http://{host}/", settings=cfg(egress=host), resolver=system_resolve)
     assert err.value.code is ErrorCode.BLOCKED_ADDRESS
+
+
+@pytest.mark.parametrize(
+    ("host", "port", "answer", "result"),
+    [
+        ("gis.corp.internal", 443, ["10.9.8.7"], "10.9.8.7"),  # private is fine when listed
+        ("GIS.corp.internal.", 443, ["10.9.8.7"], "10.9.8.7"),  # normalised like URLs
+        ("10.1.2.3", 10110, [], "10.1.2.3"),  # IP literal: no DNS
+        ("gis.corp.internal", 444, ["10.9.8.7"], ErrorCode.HOST_NOT_ALLOWED),  # port is listed too
+        ("api.open-meteo.com", 443, PUBLIC, ErrorCode.HOST_NOT_ALLOWED),  # egress list: no
+        ("gis.corp.internal", 443, ["169.254.169.254"], ErrorCode.BLOCKED_ADDRESS),  # metadata
+        ("169.254.169.254", 80, [], ErrorCode.BLOCKED_ADDRESS),  # even when listed
+    ],
+)
+async def test_vet_internal_for_raw_sockets(
+    host: str, port: int, answer: list[str], result: str | ErrorCode
+) -> None:
+    resolver, asked = dns(answer)
+    if isinstance(result, ErrorCode):
+        with pytest.raises(SafeFetchError) as err:
+            await vet_internal(host, port, cfg(), resolver)
+        assert err.value.code is result
+    else:
+        assert await vet_internal(host, port, cfg(), resolver) == result
+    if result is ErrorCode.HOST_NOT_ALLOWED:
+        assert asked == []  # refused before any DNS
 
 
 async def test_dns_error_maps_to_dns_failure() -> None:

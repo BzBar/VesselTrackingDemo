@@ -83,6 +83,9 @@ per feed at a time); any upstream failure returns the legacy `fallback-*` payloa
 `GET /api/v1/auth/me` also returns `permissions` (effective, from the SPEC §5.7 matrix); the web hides tabs and
 actions with it, the API still checks every call. Live tracks and alerts reach the web over `/api/v1/ws` (T-306);
 with `FEATURE_SIMULATOR` on (dev stack) the worker simulator source (T-202) feeds demo tracks.
+Own receivers (T-204): an `ais_nmea` (NMEA `!AIVDM`/`!AIVDO`, TCP or UDP) or `adsb_sbs` (SBS-1 CSV, TCP, port
+30003) source takes config `{"host", "port", "transport": "tcp"|"udp", "flush_interval_s": 1}`; `host:port` must be
+on `INTERNAL_ALLOWLIST`. UDP listens on `port` in the worker and accepts datagrams from that host's IP only.
 
 Audit (T-105): every login, logout and user change writes one `audit_log` row in the same transaction (the
 change fails if the row cannot be written); any other mutating `/api/v1` request by a signed-in user gets a

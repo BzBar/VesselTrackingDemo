@@ -28,6 +28,7 @@ from vtc_worker.adapters import (
 from vtc_worker.free_feeds import FREE_FEEDS
 from vtc_worker.fusion import LOWEST, LiveStore, Rank, TrackMerger
 from vtc_worker.geofencing import GeofenceEvaluator
+from vtc_worker.receivers import RECEIVERS
 from vtc_worker.settings import WorkerSettings
 from vtc_worker.simulator import SimulatorAdapter
 from vtc_worker.supervisor import Supervisor
@@ -75,7 +76,7 @@ class Worker:
             simulator = (
                 {SimulatorAdapter.kind: SimulatorAdapter} if settings.feature_simulator else {}
             )
-            registry = REGISTRY | FREE_FEEDS | simulator
+            registry = REGISTRY | FREE_FEEDS | RECEIVERS | simulator
         self.settings = settings
         self.heartbeat = settings.worker_heartbeat_file
         self.engine = create_async_engine(settings.database_url.get_secret_value())

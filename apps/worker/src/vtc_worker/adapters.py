@@ -1,5 +1,6 @@
 """Adapter contract (SPEC §6.3). vtc_worker.app builds the registry: REGISTRY, the free feeds
-(T-203) and, only when FEATURE_SIMULATOR is on, the dev-only simulator (T-202)."""
+(T-203), the own receivers (T-204) and, only when FEATURE_SIMULATOR is on, the dev-only simulator
+(T-202)."""
 
 import asyncio
 import time

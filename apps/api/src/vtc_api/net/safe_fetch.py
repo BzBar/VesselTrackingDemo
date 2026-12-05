@@ -225,6 +225,20 @@ async def _vet(
     return answers[0]
 
 
+async def vet_internal(
+    host: str, port: int, settings: EgressSettings, resolver: Resolver = system_resolve
+) -> str:
+    """The vetted IP for a raw socket to an internal receiver (worker stream adapters, T-204):
+    host:port must be on INTERNAL_ALLOWLIST, then the same DNS answer checks as safe_fetch.
+    Connect or listen with the returned IP, never the name (no second DNS answer)."""
+    host = _norm_host(host)
+    if not host or _host_port(host, port) not in settings.internal_allowlist:
+        raise SafeFetchError(ErrorCode.HOST_NOT_ALLOWED)
+    ip = await _vet(host, port, True, resolver, via_proxy=False)
+    assert ip is not None  # None only when a proxy resolves
+    return ip
+
+
 async def safe_fetch(
     url: str,
     *,
