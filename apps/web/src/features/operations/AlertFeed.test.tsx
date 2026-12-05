@@ -34,6 +34,7 @@ describe('AlertFeed', () => {
     expect(await screen.findByText('Acknowledged')).toBeTruthy();
     expect(screen.getByText('Open')).toBeTruthy();
     expect(screen.getByText('Spatial Alert Feed (1 open)')).toBeTruthy();
+    expect(screen.getAllByRole('listitem')).toHaveLength(2); // one row per alert (E2E selector)
     expect(screen.queryByText('Acknowledge')).toBeNull();
     expect(screen.queryByText('Resolve')).toBeNull();
   });

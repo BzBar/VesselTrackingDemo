@@ -125,6 +125,27 @@ http://127.0.0.1:8025). `make up-enterprise` runs `compose.yml` + `compose.enter
 `TLS_CERT_DIR` from `.env`); add `STACK=enterprise` to `make ps|logs|down`. The web app reads its profile from
 `GET /api/v1/config/public` at boot. Branch and promotion flow: [docs/branching.md](docs/branching.md).
 
+### E2E smoke tests (Playwright)
+
+`make e2e` runs `e2e/` (critical paths per role, plus the axe scan) against a running stack, one test at
+a time. It needs a System Admin made with `vtc-admin`; the suite creates the other role users and a
+seed-fleet simulator source, and its teardown removes what it made (users are erased, alerts resolved).
+
+```bash
+export E2E_ADMIN_EMAIL=e2e-admin@vtc.test
+read -rs E2E_ADMIN_PASSWORD && export E2E_ADMIN_PASSWORD   # >= 12 chars, never on the command line
+printf '%s\n' "$E2E_ADMIN_PASSWORD" | docker compose -f infra/compose/compose.yml \
+  -f infra/compose/compose.dev.yml --env-file infra/compose/.env exec -T fastapi \
+  vtc-admin create-admin --email "$E2E_ADMIN_EMAIL"           # once
+pnpm exec playwright install chromium                         # once
+make e2e
+```
+
+`E2E_BASE_URL` defaults to `https://localhost:8443`; TLS errors are ignored only for localhost/127.0.0.1.
+CI (`e2e` job) builds the stack with fresh generated secrets, bootstraps the admin the same way and uploads
+the Playwright report and traces when it fails. The shapefile fixture is generated:
+`uv run python e2e/fixtures/make_shapefile.py`.
+
 ## Scripts
 
 | Script | What it does |

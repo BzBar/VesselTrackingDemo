@@ -62,17 +62,17 @@ export function AlertFeed({ canHandleAlerts }: { canHandleAlerts: boolean }) {
         </div>
       )}
       {alertsExpanded && (
-        <div className="flex-1 overflow-y-auto ops-scroll divide-y divide-slate-200/70 dark:divide-slate-800/70">
+        <ul className="flex-1 overflow-y-auto ops-scroll divide-y divide-slate-200/70 dark:divide-slate-800/70">
           {alerts.length === 0 ? (
-            <div className="p-4 text-center text-xs text-slate-600 dark:text-slate-400">
+            <li className="p-4 text-center text-xs text-slate-600 dark:text-slate-400">
               {t('noAlerts')}
-            </div>
+            </li>
           ) : (
             alerts.map((alert) => {
               const badge = STATUS[alert.status];
               const busy = action.isPending && action.variables?.id === alert.id;
               return (
-                <div
+                <li
                   key={alert.id}
                   className={`px-3.5 py-2.5 text-xs ${alert.status === 'open' ? '' : 'opacity-75'}`}
                 >
@@ -132,11 +132,11 @@ export function AlertFeed({ canHandleAlerts }: { canHandleAlerts: boolean }) {
                       </button>
                     )}
                   </div>
-                </div>
+                </li>
               );
             })
           )}
-        </div>
+        </ul>
       )}
     </div>
   );

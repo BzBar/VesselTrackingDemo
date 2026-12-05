@@ -49,7 +49,7 @@ test: ## pytest incl. Docker integration tests (coverage: vtc_domain >= 90%, vtc
 	uv run coverage report --include='*/vtc_worker/*' --fail-under=80 --format=total
 	$(PNPM) --filter @vtc/web test
 
-e2e: ## Playwright E2E + axe against a running stack (env: E2E_BASE_URL, E2E_ADMIN_EMAIL/PASSWORD); not in CI yet
+e2e: ## Playwright smoke + axe against a running stack (env: E2E_BASE_URL, E2E_ADMIN_EMAIL/PASSWORD; README)
 	$(PNPM) exec playwright test -c e2e/playwright.config.ts
 
 test-load: ## Strict perf targets (T-206 fusion lag p95 < 300 ms) on the reference host; not in CI
