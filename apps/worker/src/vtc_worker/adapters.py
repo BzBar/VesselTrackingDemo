@@ -1,16 +1,37 @@
-"""Adapter contract (SPEC §6.3). T-203..T-205 add concrete adapters to REGISTRY; the dev-only
-simulator (T-202) is added by vtc_worker.app only when FEATURE_SIMULATOR is on."""
+"""Adapter contract (SPEC §6.3). vtc_worker.app builds the registry: REGISTRY, the free feeds
+(T-203) and, only when FEATURE_SIMULATOR is on, the dev-only simulator (T-202)."""
 
 import asyncio
 import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any, Protocol
+from typing import Annotated, Any, Protocol
 
+from pydantic import AfterValidator
 from vtc_api.net.safe_fetch import EgressSettings
 from vtc_domain.models import NormalizedTrack
 
 Batch = list[NormalizedTrack]
+# Fusion (T-206) ranks sources by this tier first (SPEC §6.3: own receiver > commercial > free >
+# simulator), then by data_sources.priority (higher wins) within a tier. So free public feeds can
+# never outrank own or commercial sources, whatever priority an admin sets.
+FUSION_TIER = {
+    "ais_nmea": 3, "adsb_sbs": 3,
+    "commercial_ais": 2, "commercial_adsb": 2, "custom_json": 2,
+    "opensky": 1, "adsb_v2": 1,
+    "simulator": 0,
+}  # fmt: skip
+
+
+def _bbox(v: tuple[float, float, float, float]) -> tuple[float, float, float, float]:
+    lat_min, lon_min, lat_max, lon_max = v
+    if not (-90 <= lat_min < lat_max <= 90 and -180 <= lon_min < lon_max <= 180):
+        raise ValueError("bbox must be [lat_min, lon_min, lat_max, lon_max] within the globe")
+    return v
+
+
+Bbox = Annotated[tuple[float, float, float, float], AfterValidator(_bbox)]  # adapter config
 
 
 @dataclass(frozen=True)
@@ -46,21 +67,86 @@ class TrackQueue(asyncio.Queue[Batch]):
         self.put_nowait(batch)
 
 
+Disable = Callable[[Source, str], Awaitable[None]]  # (source, reason), e.g. "auto_off"
+
+
+def deadline_key(source_id: uuid.UUID, name: str) -> str:
+    return f"vtc:source:{source_id}:{name}"
+
+
+class Deadlines(Protocol):
+    """Per-source epoch deadlines (auto-off, next poll) that outlive worker restarts and new Runs
+    (an admin edit restarts the adapter). The worker keeps them in Redis (app.RedisDeadlines)."""
+
+    async def get(self, key: str) -> float | None: ...
+
+    async def set(self, key: str, at: float, *, nx: bool = False) -> float:
+        """Store `at`; with nx an existing value wins. Returns the value now stored."""
+        ...
+
+    async def clear(self, prefix: str) -> None:
+        """Forget every key starting with `prefix`."""
+        ...
+
+
+class MemoryDeadlines:
+    """In-process Deadlines: the default without Redis (tests, one context's lifetime)."""
+
+    def __init__(self) -> None:
+        self._values: dict[str, float] = {}
+
+    async def get(self, key: str) -> float | None:
+        return self._values.get(key)
+
+    async def set(self, key: str, at: float, *, nx: bool = False) -> float:
+        if not (nx and key in self._values):
+            self._values[key] = at
+        return self._values[key]
+
+    async def clear(self, prefix: str) -> None:
+        for key in [k for k in self._values if k.startswith(prefix)]:
+            del self._values[key]
+
+
 class AdapterContext:
-    """What a running adapter gets. emit() also records health for the supervisor."""
+    """What a running adapter gets, once per enabled source: it outlives crash-restarts.
+    emit() also records health for the supervisor."""
 
     def __init__(
-        self, source: Source, queue: TrackQueue, egress: EgressSettings | None = None
+        self,
+        source: Source,
+        queue: TrackQueue,
+        egress: EgressSettings | None = None,
+        disable: Disable | None = None,
+        deadlines: Deadlines | None = None,
     ) -> None:
         self.source = source
         self.egress = egress  # for safe_fetch in HTTP adapters (T-203)
         self.last_ok_at: datetime | None = None
+        self.disabled = False  # set by disable(): the supervisor then drops this run
         self._queue = queue
+        self._disable = disable
+        self._deadlines = deadlines or MemoryDeadlines()
 
     def emit(self, batch: Batch) -> None:
+        """Hand one poll's or tick's tracks to fusion. An empty batch still counts as healthy."""
         if batch:
             self._queue.offer(batch)
-            self.last_ok_at = datetime.now(UTC)
+        self.last_ok_at = datetime.now(UTC)
+
+    async def deadline(self, name: str) -> float | None:
+        return await self._deadlines.get(deadline_key(self.source.id, name))
+
+    async def set_deadline(self, name: str, at: float, *, nx: bool = False) -> float:
+        return await self._deadlines.set(deadline_key(self.source.id, name), at, nx=nx)
+
+    async def disable(self, reason: str) -> None:
+        """Switch the source off (enabled=false, audited). The adapter then returns and the
+        supervisor drops the run, so re-enabling always starts a new one."""
+        if self._disable is None:
+            raise RuntimeError("this worker cannot disable sources")
+        await self._disable(self.source, reason)
+        self.disabled = True
 
 
 class TrackAdapter(Protocol):

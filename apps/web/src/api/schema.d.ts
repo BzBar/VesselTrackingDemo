@@ -567,6 +567,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** Attribution */
+    Attribution: {
+      /** Text */
+      text: string;
+      /** Url */
+      url: string;
+    };
     /** AuditOut */
     AuditOut: {
       /** Action */
@@ -1308,6 +1315,7 @@ export interface components {
       adapter_kind: string;
       /** Alias */
       alias: string;
+      attribution: components['schemas']['Attribution'] | null;
       /** Config */
       config: {
         [key: string]: unknown;

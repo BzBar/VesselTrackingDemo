@@ -25,6 +25,7 @@ const row = (enabled: boolean) => ({
   poll_interval_s: null,
   last_ok_at: null,
   last_error: null,
+  attribution: null as { text: string; url: string } | null,
 });
 const TRACK = {
   source_id: ID,
@@ -107,5 +108,25 @@ describe('SourcesTab add', () => {
       'Saved "Fleet AIS" as disabled: the test failed. Upstream timed out',
     );
     expect(calls.some((r) => r.url.endsWith('/toggle'))).toBe(false);
+  });
+});
+
+describe('SourcesTab free feeds', () => {
+  it('credits the provider of a free feed with a link', async () => {
+    const attribution = { text: 'The OpenSky Network', url: 'https://opensky-network.org' };
+    fakeApi({
+      'GET /api/v1/sources': {
+        body: page([{ ...row(false), adapter_kind: 'opensky', domain: 'helicopter', attribution }]),
+      },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ServerSync me={SYSTEM_ADMIN} />
+        <SourcesTab />
+      </QueryClientProvider>,
+    );
+    const link = await screen.findByRole('link', { name: 'The OpenSky Network' });
+    expect(link.getAttribute('href')).toBe('https://opensky-network.org');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
   });
 });

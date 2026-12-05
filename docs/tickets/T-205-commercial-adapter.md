@@ -22,6 +22,7 @@ See [SPEC.md](../../SPEC.md).
 ## Scope
 **In**
 - **Must do (from T-201 audit):** redact the decrypted secret value itself from any error text stored in `data_sources.last_error` or published on `source.status`
+- **Must do (from T-203 audit):** close worker `safe_error` redaction leftovers before storing errors from authenticated feeds: escaped quotes, double URL-encoding, JSON arrays, `Token: a b`, `auth=`/`credentials=`/`pwd=`/`access-token X`; reuse the API's credential word list
 - Generic commercial adapter base (auth, pagination/stream, bbox filter, quota tracking)
 - First provider implementation
 

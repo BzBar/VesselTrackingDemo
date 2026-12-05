@@ -11,14 +11,14 @@ import random
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal, Self
+from typing import Literal
 
 import structlog
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field
 from vtc_domain.models import AssetDomain, LatLon, NormalizedTrack
 from vtc_domain.spatial import compute_bearing_deg, haversine_distance_nm, move_point_along_bearing
 
-from vtc_worker.adapters import AdapterContext, Batch
+from vtc_worker.adapters import AdapterContext, Batch, Bbox
 
 log = structlog.get_logger("vtc_worker.simulator")
 SEED_FLEET = Path(__file__).with_name("seed_fleet.json")  # `make fixtures`, from INITIAL_FLEET
@@ -31,17 +31,10 @@ class SimulatorConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
     mode: Literal["seed", "synthetic"] = "seed"
     tracks: int = Field(default=500, ge=1, le=MAX_TRACKS)  # synthetic only
-    bbox: tuple[float, float, float, float] = (6.0, 99.5, 13.5, 104.0)  # lat/lon min, lat/lon max
+    bbox: Bbox = (6.0, 99.5, 13.5, 104.0)  # lat/lon min, lat/lon max
     tick_hz: float = Field(default=1.0, ge=0.1, le=10)
     sim_speed: float = Field(default=2, gt=0, le=10)  # web default 2 (its 1/2/5 speed button)
     seed: int | None = None  # synthetic only; set it for repeatable tracks
-
-    @model_validator(mode="after")
-    def valid_bbox(self) -> Self:
-        lat_min, lon_min, lat_max, lon_max = self.bbox
-        if not (-90 <= lat_min < lat_max <= 90 and -180 <= lon_min < lon_max <= 180):
-            raise ValueError("bbox must be [lat_min, lon_min, lat_max, lon_max] within the globe")
-        return self
 
 
 @dataclass(slots=True)

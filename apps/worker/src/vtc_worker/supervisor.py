@@ -7,22 +7,47 @@ import uuid
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime
+from urllib.parse import unquote
 
 import structlog
 from vtc_api.net.safe_fetch import EgressSettings
 
-from vtc_worker.adapters import AdapterContext, Source, TrackAdapter, TrackQueue
+from vtc_worker.adapters import (
+    AdapterContext,
+    Deadlines,
+    Disable,
+    Source,
+    TrackAdapter,
+    TrackQueue,
+)
 
 log = structlog.get_logger("vtc_worker.supervisor")
 # (source id, "ok" | "error" | "stopped", last_ok_at, last_error)
 StatusSink = Callable[[uuid.UUID, str, datetime | None, str | None], Awaitable[None]]
-URL = re.compile(r"([a-zA-Z][\w+.-]*://)(?:[^\s/@]*@)?([^\s/?#@]+)\S*")
+# Userinfo runs to the last `@` before the path, so a raw `@` in a password is cut too.
+URL = re.compile(r"([a-zA-Z][\w+.-]*://)(?:[^\s/?#]*@)?([^\s/?#@]+)\S*")
+AUTH_SCHEME = re.compile(r"(\b(?:bearer|basic)\s+)\S+", re.IGNORECASE)
+# Header values (any scheme, several cookies) are redacted to the end of the line.
+HEADER = re.compile(
+    r"(\b(?:(?:proxy-)?authorization|(?:set-)?cookie)[\"']?\s*[=:]\s*)[^\r\n]*", re.IGNORECASE
+)
+SECRET_VALUE = re.compile(
+    r"((?:token|api[_-]?key|key|secret|password|passwd|session|bearer)[\"']?\s*[=:]\s*)"
+    r"(\"[^\"]*\"|'[^']*'|[^\s,}&;]+)",
+    re.IGNORECASE,
+)
+REDACTED = "[redacted]"
 MAX_ERROR = 300
 
 
 def safe_error(exc: BaseException) -> str:
-    """Error text for the DB and UI: URLs cut to scheme://host (no userinfo, path, query)."""
-    return URL.sub(r"\1\2", f"{type(exc).__name__}: {exc}")[:MAX_ERROR]
+    """Error text for the DB and UI: URL-decoded (so `apikey%3Dx` is seen), URLs cut to
+    scheme://host[:port] (no userinfo, path, query), then credential-looking values redacted:
+    `Bearer x`, header lines (`Authorization:`, `Cookie:`), `token=x`, `"password": "a b"`, ..."""
+    text = URL.sub(r"\1\2", unquote(f"{type(exc).__name__}: {exc}"))
+    for pattern in (AUTH_SCHEME, HEADER, SECRET_VALUE):
+        text = pattern.sub(rf"\1{REDACTED}", text)
+    return text[:MAX_ERROR]
 
 
 @dataclass
@@ -41,6 +66,8 @@ class Supervisor:
         report: StatusSink,
         *,
         egress: EgressSettings | None = None,
+        disable: Disable | None = None,
+        deadlines: Deadlines | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         jitter: Callable[[], float] = random.random,
         backoff_base_s: float = 1.0,
@@ -48,6 +75,7 @@ class Supervisor:
         stop_timeout_s: float = 5.0,
     ) -> None:
         self._registry, self._queue, self._report, self._egress = registry, queue, report, egress
+        self._disable, self._deadlines = disable, deadlines
         self._sleep, self._jitter = sleep, jitter
         self._base, self._cap, self._stop_timeout = backoff_base_s, backoff_cap_s, stop_timeout_s
         self._runs: dict[uuid.UUID, Run] = {}
@@ -70,7 +98,9 @@ class Supervisor:
         await asyncio.gather(*(self._stop(sid) for sid in stale))
         for sid, s in wanted.items():
             if sid not in self._runs:
-                run = self._runs[sid] = Run(s, AdapterContext(s, self._queue, self._egress))
+                run = self._runs[sid] = Run(
+                    s, AdapterContext(s, self._queue, self._egress, self._disable, self._deadlines)
+                )
                 run.task = asyncio.create_task(self._supervise(run), name=f"adapter:{s.alias}")
                 log.info("adapter_started", source=s.alias, kind=s.adapter_kind)
         for sid, run in self._runs.items():
@@ -83,7 +113,9 @@ class Supervisor:
         await asyncio.gather(*(self._stop(sid) for sid in list(self._runs)))
 
     async def _stop(self, sid: uuid.UUID) -> None:
-        run = self._runs.pop(sid)
+        run = self._runs.pop(sid, None)
+        if run is None:  # it switched itself off meanwhile (auto-off)
+            return
         if run.task:
             run.task.cancel()
             done, _ = await asyncio.wait([run.task], timeout=self._stop_timeout)
@@ -98,6 +130,14 @@ class Supervisor:
             ok_before = run.ctx.last_ok_at
             try:
                 await self._registry[run.source.adapter_kind]().run(run.ctx)
+                if run.ctx.disabled:  # switched itself off: drop the run, a re-enable starts anew
+                    if self._runs.get(run.source.id) is run:
+                        del self._runs[run.source.id]
+                    log.info(
+                        "adapter_stopped", source=run.source.alias, kind=run.source.adapter_kind
+                    )
+                    await self._safe_report(run.source.id, "stopped", None, None)
+                    return
                 error = "adapter returned unexpectedly"
             except asyncio.CancelledError:
                 raise

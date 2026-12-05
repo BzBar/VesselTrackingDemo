@@ -5,7 +5,7 @@ x-dev-env: &dev-env
   APP_PROFILE: development
   FEATURE_SIMULATOR: 'true'
   # Weather upstreams (T-107). The base file defaults to empty (fail closed): production lists its own.
-  EGRESS_ALLOWLIST: ${EGRESS_ALLOWLIST:-api.open-meteo.com,marine-api.open-meteo.com,api.rainviewer.com}
+  EGRESS_ALLOWLIST: ${EGRESS_ALLOWLIST:-api.open-meteo.com,marine-api.open-meteo.com,api.rainviewer.com,opensky-network.org,api.adsb.lol}
 
 services:
   proxy:

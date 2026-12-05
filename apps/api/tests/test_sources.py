@@ -239,6 +239,32 @@ async def stored_secret(pg_url: str, source_id: str) -> bytes | None:
     return None if enc is None else Fernet(KEY).decrypt(enc)
 
 
+async def test_free_feeds_carry_provider_attribution(admin: httpx.AsyncClient) -> None:
+    got = {}
+    for kind in ("opensky", "adsb_v2", "custom_json"):
+        r = await admin.post(SOURCES, json=source(adapter_kind=kind), headers=csrf(admin))
+        assert r.status_code == 201, r.text
+        got[kind] = r.json()["attribution"]
+        await admin.delete(f"{SOURCES}/{r.json()['id']}", headers=csrf(admin))
+    assert got == {
+        "opensky": {"text": "The OpenSky Network", "url": "https://opensky-network.org"},
+        "adsb_v2": {"text": "ADSB.lol (ODbL 1.0)", "url": "https://adsb.lol"},
+        "custom_json": None,
+    }
+
+
+@pytest.mark.parametrize(("kind", "floor"), [("opensky", 10), ("adsb_v2", 5)])
+async def test_free_feed_poll_interval_below_the_provider_floor_is_refused(
+    admin: httpx.AsyncClient, kind: str, floor: int
+) -> None:
+    body = source(adapter_kind=kind, poll_interval_s=floor - 1)
+    r = await admin.post(SOURCES, json=body, headers=csrf(admin))
+    assert r.status_code == 422 and f">= {floor}" in r.text
+    r = await admin.post(SOURCES, json={**body, "poll_interval_s": floor}, headers=csrf(admin))
+    assert r.status_code == 201, r.text
+    await admin.delete(f"{SOURCES}/{r.json()['id']}", headers=csrf(admin))
+
+
 async def test_secret_is_write_only(admin: httpx.AsyncClient, pg_url: str, redis_url: str) -> None:
     from test_config import published
 

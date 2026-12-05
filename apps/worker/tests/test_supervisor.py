@@ -198,6 +198,54 @@ def test_full_queue_drops_the_oldest_batch_and_counts_it() -> None:
         (ValueError("plain"), "ValueError: plain"),
         (OSError("tcp://u:p@10.0.0.5:10110 refused"), "OSError: tcp://10.0.0.5:10110 refused"),
         (ValueError("x" * 500), "ValueError: " + "x" * 288),
+        # raw `@` inside the password: everything up to the last `@` is userinfo
+        (OSError("https://u:p@ss@feed.test/x refused"), "OSError: https://feed.test refused"),
+        (
+            ValueError("header Authorization: Bearer abc.def"),
+            "ValueError: header Authorization: [redacted]",
+        ),
+        (ValueError("got bearer abc123 back"), "ValueError: got bearer [redacted] back"),
+        (ValueError("Basic dXNlcjpwdw== rejected"), "ValueError: Basic [redacted] rejected"),
+        (
+            ValueError("GET /v1?apikey=s3 &Token=t1"),
+            "ValueError: GET /v1?apikey=[redacted] &Token=[redacted]",
+        ),
+        (
+            ValueError("query x=1&access_token=t2&y=2"),
+            "ValueError: query x=1&access_token=[redacted]&y=2",
+        ),
+        (
+            ValueError('{"password": "hunter2", "a": 1}'),
+            'ValueError: {"password": [redacted], "a": 1}',
+        ),
+        (
+            ValueError("secret=s passwd:p api-key = k API_KEY=K key: v"),
+            "ValueError: secret=[redacted] passwd:[redacted] api-key = [redacted] "
+            "API_KEY=[redacted] key: [redacted]",
+        ),
+        # headers: everything after `Authorization:` / `Cookie:` up to the end of the line
+        (
+            ValueError("headers {'Authorization': 'Token abcdef', 'X': 1}"),
+            "ValueError: headers {'Authorization': [redacted]",
+        ),
+        (ValueError("Cookie: session=abc; theme=dark"), "ValueError: Cookie: [redacted]"),
+        (ValueError("Set-Cookie: sid=abc"), "ValueError: Set-Cookie: [redacted]"),
+        # quoted values with spaces, URL-encoded separators
+        (ValueError('{"password":"hun ter2"}'), 'ValueError: {"password":[redacted]}'),
+        (ValueError("q=apikey%3Dxyz"), "ValueError: q=apikey=[redacted]"),
+        (ValueError("session='a b' next"), "ValueError: session=[redacted] next"),
+        (
+            ValueError(
+                "Traceback (most recent call last):\n"
+                "  headers={'authorization': 'Token t0k'}\n"
+                "  body={'secret': 's1 s2', 'n': 1}\n"
+                "Cookie: a=b"
+            ),
+            "ValueError: Traceback (most recent call last):\n"
+            "  headers={'authorization': [redacted]\n"
+            "  body={'secret': [redacted], 'n': 1}\n"
+            "Cookie: [redacted]",
+        ),
     ],
 )
 def test_safe_error(exc: Exception, expected: str) -> None:

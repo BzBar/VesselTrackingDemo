@@ -32,6 +32,9 @@ def test_track_count_is_capped_at_40() -> None:
     assert len(normalize_opensky({"states": states}, source_id="s", ts=TS)) == 40
     assert len(normalize_adsb_v2({"ac": ac}, source_id="s", ts=TS)) == 40
     assert len(normalize_generic_json(items, source_id="s", ts=TS, domain="vessel")) == 40
+    # live adapters (worker) pass their own cap
+    assert len(normalize_opensky({"states": states}, source_id="s", ts=TS, limit=44)) == 44
+    assert len(normalize_adsb_v2({"ac": ac}, source_id="s", ts=TS, limit=44)) == 44
 
 
 def test_non_object_rows_are_skipped() -> None:

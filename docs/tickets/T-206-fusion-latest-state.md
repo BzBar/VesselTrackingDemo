@@ -16,6 +16,7 @@ Merge sources into one live track per asset; keep only the latest state and a sh
 
 ## Context
 - SPEC §5.1 data flow, §5.4 Redis keys, §6.1 `assets.last_*`, §6.3 fusion rule
+- `vtc_worker.adapters.FUSION_TIER` (T-203): rank by tier first (free feeds `opensky`/`adsb_v2` = 1, below own/commercial), then `data_sources.priority` (higher wins)
 - NFR-1, NFR-6
 
 See [SPEC.md](../../SPEC.md).

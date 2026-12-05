@@ -209,6 +209,7 @@ export interface ManagedApiSource {
   lastSyncedAt: string;
   local?: boolean; // MetOcean / demo feeds: this browser only, the API stores track sources only
   hasSecret?: boolean; // write-only token stored server-side; its value never comes back
+  attribution?: { text: string; url: string }; // free public feeds must credit the provider
 }
 
 export interface FreeLiveApiPreset {

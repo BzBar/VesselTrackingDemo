@@ -75,14 +75,16 @@ def _list_at(payload: object, key: str) -> list[Any] | None:
     return value if isinstance(value, list) else None
 
 
-def normalize_opensky(payload: object, *, source_id: str, ts: datetime) -> list[NormalizedTrack]:
+def normalize_opensky(
+    payload: object, *, source_id: str, ts: datetime, limit: int = MAX_TRACKS
+) -> list[NormalizedTrack]:
     """OpenSky `/states/all`. Row: [icao24, callsign, origin_country, _, _, lon, lat,
     baro_altitude (m), on_ground, velocity (m/s), true_track, ...]."""
     rows = [
         s
         for s in _list_at(payload, "states") or []
         if isinstance(s, list) and _is_num(_at(s, 5)) and _is_num(_at(s, 6))
-    ][:MAX_TRACKS]
+    ][:limit]
     tracks: list[NormalizedTrack] = []
     for idx, s in enumerate(rows):
         lat, lon = float(s[6]), float(s[5])
@@ -109,7 +111,9 @@ def normalize_opensky(payload: object, *, source_id: str, ts: datetime) -> list[
     return tracks
 
 
-def normalize_adsb_v2(payload: object, *, source_id: str, ts: datetime) -> list[NormalizedTrack]:
+def normalize_adsb_v2(
+    payload: object, *, source_id: str, ts: datetime, limit: int = MAX_TRACKS
+) -> list[NormalizedTrack]:
     """ADS-B Exchange v2 / ADSB.lol `{"ac": [...]}`, limited to the Thailand box as in TS."""
     rows = [
         a
@@ -119,7 +123,7 @@ def normalize_adsb_v2(payload: object, *, source_id: str, ts: datetime) -> list[
         and _is_num(a.get("lon"))
         and 4.0 <= a["lat"] <= 21.5
         and 95.5 <= a["lon"] <= 107.0
-    ][:MAX_TRACKS]
+    ][:limit]
     tracks: list[NormalizedTrack] = []
     for idx, a in enumerate(rows):
         hex_id = _str(_co(a.get("hex"), f"adsb-{idx}"))

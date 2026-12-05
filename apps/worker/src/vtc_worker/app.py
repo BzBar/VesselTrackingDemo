@@ -12,10 +12,11 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from vtc_api.crud import CHANNEL
 from vtc_api.db.maintenance import purge_expired_alerts
-from vtc_api.db.models import DataSource
+from vtc_api.db.models import AuditLog, DataSource
 from vtc_api.net.safe_fetch import EgressSettings
 
-from vtc_worker.adapters import REGISTRY, Source, TrackAdapter, TrackQueue
+from vtc_worker.adapters import REGISTRY, Source, TrackAdapter, TrackQueue, deadline_key
+from vtc_worker.free_feeds import FREE_FEEDS
 from vtc_worker.settings import WorkerSettings
 from vtc_worker.simulator import SimulatorAdapter
 from vtc_worker.supervisor import Supervisor
@@ -25,6 +26,30 @@ STATUS_CHANNEL = "source.status"
 LISTEN_RETRY_S = 5.0
 MAINTENANCE_CHECK_S = 3600.0  # hourly check; the Redis key makes it run once per UTC day
 SHUTDOWN_DRAIN_S = 5.0
+# Kept past the deadline so a worker that was down then still switches the source off; a source
+# disabled while no worker ran keeps a stale auto-off this long (bounded).
+DEADLINE_GRACE_S = 3600
+
+
+class RedisDeadlines:
+    """adapters.Deadlines in Redis: epoch values, each expiring DEADLINE_GRACE_S after itself."""
+
+    def __init__(self, redis: Redis) -> None:
+        self.redis = redis
+
+    async def get(self, key: str) -> float | None:
+        value = await self.redis.get(key)
+        return float(value) if value is not None else None
+
+    async def set(self, key: str, at: float, *, nx: bool = False) -> float:
+        if await self.redis.set(key, repr(at), nx=nx, exat=int(at) + DEADLINE_GRACE_S):
+            return at
+        return await self.get(key) or at
+
+    async def clear(self, prefix: str) -> None:
+        keys = [k async for k in self.redis.scan_iter(match=f"{prefix}*")]
+        if keys:
+            await self.redis.delete(*keys)
 
 
 class Worker:
@@ -38,14 +63,18 @@ class Worker:
             simulator = (
                 {SimulatorAdapter.kind: SimulatorAdapter} if settings.feature_simulator else {}
             )
-            registry = REGISTRY | simulator
+            registry = REGISTRY | FREE_FEEDS | simulator
         self.settings = settings
         self.heartbeat = settings.worker_heartbeat_file
         self.engine = create_async_engine(settings.database_url.get_secret_value())
         self.db = async_sessionmaker(self.engine, expire_on_commit=False)
         self.redis = Redis.from_url(settings.redis_url.get_secret_value(), decode_responses=True)
         self.queue = TrackQueue(settings.worker_queue_batches)
-        self.supervisor = Supervisor(registry, self.queue, self.report, egress=egress)
+        self.deadlines = RedisDeadlines(self.redis)
+        self.supervisor = Supervisor(
+            registry, self.queue, self.report, egress=egress, disable=self.disable_source,
+            deadlines=self.deadlines,
+        )  # fmt: skip
         self.wake = asyncio.Event()
         self.consumed = 0
 
@@ -100,7 +129,11 @@ class Worker:
         while True:
             self.wake.clear()
             try:
-                await self.supervisor.reconcile(await self.load_sources())
+                sources = await self.load_sources()
+                gone = self.supervisor.running - {s.id for s in sources}
+                await self.supervisor.reconcile(sources)
+                for sid in gone:  # disabled or deleted: a re-enable starts a fresh auto-off
+                    await self.deadlines.clear(deadline_key(sid, "off_at"))
                 log.info(
                     "reconciled", running=len(self.supervisor.running), queued=self.queue.qsize(),
                     consumed=self.consumed, dropped=self.queue.dropped,
@@ -143,6 +176,33 @@ class Worker:
             "last_ok_at": ok_at.isoformat() if ok_at else None,
         }  # fmt: skip
         await self.redis.publish(STATUS_CHANNEL, json.dumps(status))
+
+    async def disable_source(self, source: Source, reason: str) -> None:
+        """Adapter-initiated switch-off (e.g. auto_off_minutes). A system action: the audit row has
+        no user_id. Idempotent, so a retry after a failed publish writes no second row."""
+        async with self.db() as session:
+            switched = await session.scalar(
+                update(DataSource)
+                .where(DataSource.id == source.id, DataSource.enabled)
+                .values(enabled=False)
+                .returning(DataSource.id)
+            )
+            if switched:
+                session.add(
+                    AuditLog(
+                        user_id=None,
+                        action=f"source.{reason}",
+                        entity="data_source",
+                        entity_id=str(source.id),
+                        before={"enabled": True},
+                        after={"enabled": False},
+                    )  # fmt: skip
+                )
+            await session.commit()
+        await self.deadlines.clear(deadline_key(source.id, "off_at"))
+        log.info("source_disabled", source=source.alias, reason=reason)
+        message = {"entity": "data_source", "id": str(source.id), "action": "updated"}
+        await self.redis.publish(CHANNEL, json.dumps(message))  # same message as the API's
 
     async def fusion_stub(self) -> None:
         # shortcut: counts and discards batches, T-206 replaces this with fusion.

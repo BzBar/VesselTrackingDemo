@@ -17,13 +17,13 @@ import json
 import re
 import uuid
 from datetime import UTC, datetime
-from typing import Annotated, Any, Literal, cast
+from typing import Annotated, Any, Literal, Self, cast
 from urllib.parse import parse_qsl
 
 import httpx
 from cryptography.fernet import Fernet, InvalidToken
 from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel, Field, SecretStr, field_validator
+from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from starlette.exceptions import HTTPException
@@ -50,6 +50,8 @@ SAMPLE = 3
 MAX_CONFIG_BYTES = 16 * 1024
 # Broader than audit.SECRET_KEY: also header names such as Authorization, X-Api-Key, Cookie.
 CREDENTIAL = re.compile(r"auth|api[-_]?key|password|secret|token|credential|cookie", re.I)
+# Provider minimum poll intervals (s), also enforced by vtc_worker.free_feeds (docs cited there).
+POLL_FLOOR_S = {"opensky": 10, "adsb_v2": 5}
 AdapterKind = Literal[  # db.models.ADAPTER_KINDS
     "commercial_ais", "commercial_adsb", "ais_nmea", "adsb_sbs",
     "opensky", "adsb_v2", "simulator", "custom_json",
@@ -90,6 +92,25 @@ class SourceIn(BaseModel):
             raise ValueError("must not hold credentials: send them in `secret`")
         return v
 
+    @model_validator(mode="after")
+    def provider_floor(self) -> Self:
+        floor = POLL_FLOOR_S.get(self.adapter_kind)
+        if floor and self.poll_interval_s is not None and self.poll_interval_s < floor:
+            raise ValueError(f"poll_interval_s must be >= {floor} s for {self.adapter_kind}")
+        return self
+
+
+class Attribution(BaseModel):
+    text: str
+    url: str
+
+
+# Free public feeds (T-203) must credit the provider wherever their data is shown.
+ATTRIBUTION = {
+    "opensky": Attribution(text="The OpenSky Network", url="https://opensky-network.org"),
+    "adsb_v2": Attribution(text="ADSB.lol (ODbL 1.0)", url="https://adsb.lol"),
+}
+
 
 class SourceOut(BaseModel):
     id: uuid.UUID
@@ -104,11 +125,16 @@ class SourceOut(BaseModel):
     poll_interval_s: int | None
     last_ok_at: datetime | None
     last_error: str | None
+    attribution: Attribution | None
 
 
 def out(row: DataSource) -> SourceOut:
-    fields = {f: getattr(row, f) for f in SourceOut.model_fields if f != "has_secret"}
-    return SourceOut.model_validate({**fields, "has_secret": row.secret_enc is not None})
+    derived = {
+        "has_secret": row.secret_enc is not None,
+        "attribution": ATTRIBUTION.get(row.adapter_kind),
+    }
+    fields = {f: getattr(row, f) for f in SourceOut.model_fields if f not in derived}
+    return SourceOut.model_validate({**fields, **derived})
 
 
 def snapshot(source: SourceOut) -> dict[str, Any]:

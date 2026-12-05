@@ -87,6 +87,20 @@ export function ManagedList() {
                   {api.endpointUrl}
                 </div>
 
+                {api.attribution && (
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                    Data:{' '}
+                    <a
+                      href={api.attribution.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline hover:text-sky-600 dark:hover:text-cyan-400"
+                    >
+                      {api.attribution.text}
+                    </a>
+                  </div>
+                )}
+
                 <div className="flex items-center gap-2 pt-0.5">
                   <button
                     type="button"

@@ -18,7 +18,7 @@ from test_supervisor import Streamer, track
 from testcontainers.community.postgres import PostgresContainer
 from testcontainers.community.redis import RedisContainer
 from vtc_api.db.__main__ import main as alembic_cli
-from vtc_worker.adapters import AdapterContext, TrackAdapter
+from vtc_worker.adapters import AdapterContext, TrackAdapter, deadline_key
 from vtc_worker.app import Worker
 from vtc_worker.settings import WorkerSettings
 
@@ -127,8 +127,15 @@ async def test_toggling_a_source_starts_and_stops_its_adapter_within_10s(
                 return ok is not None and err is None
 
             await until(last_ok)
+        off_key = deadline_key(sid, "off_at:5")
+        await worker.deadlines.set(off_key, time.time() + 300)
         await toggle(False)
         assert await until(lambda: Streamer.cancelled == 1) < 10
+
+        async def off_at_cleared() -> bool:  # disabled: a re-enable starts a fresh countdown
+            return await worker.deadlines.get(off_key) is None
+
+        await until(off_at_cleared)
     finally:
         stop.set()
         await asyncio.wait_for(running, 15)
@@ -235,3 +242,46 @@ async def test_alert_purge_runs_once_per_day_across_two_workers(
     finally:
         await a.aclose()
         await b.aclose()
+
+
+async def test_disable_source_switches_off_audits_as_system_and_publishes(
+    sql: Callable[..., Any], make_worker: Callable[..., Worker], redis_url: str
+) -> None:
+    sid = await add_source(sql, "opensky")
+    await sql("UPDATE data_sources SET enabled = true WHERE id = :id", id=sid)
+    worker = make_worker(None)
+    src = next(s for s in await worker.load_sources() if s.id == sid)
+    redis = Redis.from_url(redis_url, decode_responses=True)
+    ps = redis.pubsub()
+    await ps.subscribe("config.changed")
+    off_key = deadline_key(sid, "off_at:2")
+    assert await worker.deadlines.set(off_key, time.time() + 60, nx=True) == pytest.approx(
+        await worker.deadlines.set(off_key, time.time() + 999, nx=True)
+    )  # a restarted adapter keeps the first deadline
+    await worker.deadlines.set(deadline_key(sid, "next_poll_at"), time.time() + 30)
+    try:
+        await worker.disable_source(src, "auto_off")
+        assert await worker.deadlines.get(off_key) is None  # re-enable: fresh countdown
+        assert await worker.deadlines.get(deadline_key(sid, "next_poll_at")) is not None
+        await worker.disable_source(src, "auto_off")  # a retry after a lost publish: no 2nd row
+        msg = None
+        while msg is None or msg["type"] != "message":
+            msg = await ps.get_message(timeout=10)
+        assert json.loads(msg["data"]) == {
+            "entity": "data_source",
+            "id": str(sid),
+            "action": "updated",
+        }
+        assert (await sql("SELECT enabled FROM data_sources WHERE id = :id", id=sid))[0][0] is False
+        rows = await sql(
+            "SELECT user_id, action, entity, before, after FROM audit_log WHERE entity_id = :id",
+            id=str(sid),
+        )  # fmt: skip
+        assert rows == [
+            (None, "source.auto_off", "data_source", {"enabled": True}, {"enabled": False})
+        ]
+        assert "opensky" in worker.supervisor._registry and "adsb_v2" in worker.supervisor._registry
+    finally:
+        await ps.aclose()
+        await redis.aclose()
+        await worker.aclose()

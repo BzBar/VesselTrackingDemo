@@ -115,6 +115,7 @@ export const toManaged = (s: SourceOut, tracks: TrackAsset[] = []): ManagedApiSo
   tracks: s.enabled ? tracks : [],
   lastSyncedAt: s.last_ok_at ?? '',
   hasSecret: s.has_secret,
+  attribution: s.attribution ?? undefined,
 });
 
 // Ad-hoc test before saving: the API tests stored sources only (gap G5: the token never comes
