@@ -10,16 +10,20 @@ WebSocket protocol, JSON text frames only:
   server: {"type": "tracks.snapshot", "tracks": [Track], "removed": [id], "truncated": bool}
           {"type": "tracks.delta", "ts": ms, "upserts": [Track], "stale": [id], "removed": [id]}
           {"type": "pong"} | {"type": "error", "message": str}
+          {"type": "alert.new", "alert": AlertOut}  (vtc_api.alerts; users with ALERTS_VIEW)
 A snapshot replaces the client's tracks; its `removed` lists ids sent before that are now
 outside. Deltas are coalesced per track and sent at most once per FLUSH_S, only for tracks
 inside the bbox; a track that leaves it is sent in `removed`.
 Close codes: 4401 session gone, 4403 permission gone, 1008 rate limit, 1009 message too big,
 1003 binary frame, 1013 client too slow (a send blocked SEND_TIMEOUT_S; pending deltas coalesce
-meanwhile). The session is re-checked every REVALIDATE_S; that check also refreshes its idle
-timer, so an open map stays signed in until the absolute timeout. Protocol pings: uvicorn.
+meanwhile). The session is re-checked every REVALIDATE_S without refreshing its idle timer: an
+open socket is not activity, so a map left alone signs out after SESSION_IDLE_MINUTES (4401).
+More than WS_MAX_SOCKETS_PER_SESSION sockets for one session are refused (1008, HTTP 403 before
+accept); the count is per process. Protocol pings: uvicorn.
 
 One Hub per process holds the only Redis subscription and fans out to its sockets, so each
-uvicorn worker serves its own sockets with no shared state.
+uvicorn worker serves its own sockets with no shared state. Its client never retries silently:
+a dropped connection raises, and every socket then gets a fresh snapshot (resync).
 """
 
 import asyncio
@@ -27,6 +31,7 @@ import contextlib
 import json
 import math
 import time
+from collections import deque
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Annotated, Any, Literal, get_args
@@ -44,12 +49,16 @@ from pydantic import (
     field_validator,
 )
 from redis.asyncio import Redis
+from redis.asyncio.retry import Retry
+from redis.backoff import NoBackoff
 from starlette.exceptions import HTTPException
 from starlette.websockets import WebSocketDisconnect
 from vtc_domain.models import AssetDomain
 
+from vtc_api.alerts import CHANNEL as ALERTS_CHANNEL
+from vtc_api.alerts import AlertOut
 from vtc_api.auth import CurrentUser
-from vtc_api.rbac import Permission, require, require_ws
+from vtc_api.rbac import Permission, permissions_of, require, require_ws
 
 log = structlog.get_logger("vtc_api.tracks")
 router = APIRouter(prefix="/tracks", tags=["tracks"])
@@ -70,6 +79,7 @@ REVALIDATE_S = 60.0
 RATE_WINDOW_S, RATE_MAX = 10.0, 20  # inbound messages per connection
 MAX_MESSAGE_CHARS = 4096  # uvicorn --ws-max-size caps the frame itself
 RETRY_S = 1.0
+MAX_PENDING_ALERTS = 100  # per socket; older ones drop (GET /alerts has them all)
 
 
 class Track(BaseModel):
@@ -116,7 +126,7 @@ class TrackList(BaseModel):
 def parse_track(raw: Mapping[str, Any]) -> Track | None:
     try:
         return Track.model_validate({k: v for k, v in raw.items() if v not in ("", None)})
-    except ValidationError:
+    except (ValidationError, OverflowError):  # OverflowError: ts "inf" in epoch_ms
         return None
 
 
@@ -245,16 +255,27 @@ def parse_delta(data: str) -> Delta | None:
         raw = json.loads(data)
         upserts = [(t, t.model_dump_json()) for u in raw["upserts"] if (t := parse_track(u))]
         return Delta(upserts, [str(i) for i in raw["stale"]], [str(i) for i in raw["removed"]])
-    except (ValueError, KeyError, TypeError, AttributeError):
+    except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
         log.warning("bad_delta_message")
         return None
+
+
+def alert_frame(data: str) -> str | None:
+    """Validated alert.new frame for an `alerts.new` message, encoded once for every socket."""
+    try:
+        alert = AlertOut.model_validate_json(data)
+    except ValidationError:
+        log.warning("bad_alert_message")
+        return None
+    return f'{{"type":"alert.new","alert":{alert.model_dump_json()}}}'
 
 
 class Conn:
     """One socket: its subscription, the track ids the client holds, and pending changes."""
 
-    def __init__(self, ws: WebSocket, redis: Redis) -> None:
-        self.ws, self.redis = ws, redis
+    def __init__(self, ws: WebSocket, redis: Redis, user: CurrentUser) -> None:
+        self.ws, self.redis, self.user = ws, redis, user
+        self.session_id = user.session_id
         self.sub: Subscribe | None = None
         self.visible: set[str] = set()
         self.upserts: dict[str, str] = {}
@@ -262,6 +283,7 @@ class Conn:
         self.removed: set[str] = set()
         self.backlog: list[Delta] | None = None  # deltas held while a snapshot loads
         self.resync = False  # the Hub missed deltas: send a fresh snapshot
+        self.alerts: deque[str] = deque(maxlen=MAX_PENDING_ALERTS)  # encoded alert.new frames
         self.lock = asyncio.Lock()  # one send at a time, snapshot and deltas in order
 
     async def send(self, text: str) -> None:
@@ -321,8 +343,15 @@ class Conn:
                 f'"truncated":{json.dumps(truncated)}}}'
             )
 
+    def alert(self, frame: str) -> None:
+        """Queue an alert.new frame if the user may see alerts (called by the Hub, no awaits)."""
+        if Permission.ALERTS_VIEW in permissions_of(self.user.roles):
+            self.alerts.append(frame)
+
     async def flush(self) -> None:
         async with self.lock:
+            while self.alerts:
+                await self.send(self.alerts.popleft())
             if not (self.upserts or self.stale or self.removed):
                 return
             body = ",".join(self.upserts.values())
@@ -378,28 +407,36 @@ class Conn:
     async def revalidate_loop(self) -> None:
         while True:
             await asyncio.sleep(REVALIDATE_S)
-            await GUARD(self.ws)  # signed out, disabled or role removed: WebSocketException
+            # Signed out, idle, disabled or role removed: WebSocketException. Roles may change.
+            self.user = await GUARD(self.ws)
 
 
 class Hub:
-    """The process's only `tracks.delta` subscriber, fanning each message out to its sockets.
+    """The process's only `tracks.delta` and `alerts.new` subscriber, fanning each message out
+    to its sockets (alerts only to users holding ALERTS_VIEW; the socket needs MAP_VIEW)."""
 
-    T-208 hook: subscribe `alerts.new` here too and forward it to sockets whose user holds
-    ALERTS_VIEW (the WebSocket itself requires MAP_VIEW)."""
-
-    def __init__(self, redis: Redis) -> None:
-        self.redis = redis
+    def __init__(self, redis_url: str) -> None:
+        # No silent reconnect: redis-py's default Retry would resubscribe without telling us,
+        # and deltas published during the gap would be lost (ghost tracks).
+        self.redis = Redis.from_url(redis_url, decode_responses=True, retry=Retry(NoBackoff(), 0))
         self.conns: set[Conn] = set()
+
+    async def aclose(self) -> None:
+        await self.redis.aclose()
 
     async def run(self) -> None:
         while True:
             try:
                 async with self.redis.pubsub(ignore_subscribe_messages=True) as pubsub:
-                    await pubsub.subscribe(DELTA_CHANNEL)
+                    await pubsub.subscribe(DELTA_CHANNEL, ALERTS_CHANNEL)
                     for conn in self.conns:  # deltas published while (re)connecting are lost
                         conn.resync = True
                     async for message in pubsub.listen():
-                        if (d := parse_delta(message["data"])) is not None:
+                        if message["channel"] == ALERTS_CHANNEL:
+                            if (frame := alert_frame(message["data"])) is not None:
+                                for conn in self.conns:
+                                    conn.alert(frame)
+                        elif (d := parse_delta(message["data"])) is not None:
                             for conn in self.conns:
                                 conn.apply(d)
             except Exception:
@@ -408,14 +445,19 @@ class Hub:
 
 
 @ws_router.websocket("/ws")
-async def live(websocket: WebSocket, _: Annotated[CurrentUser, Depends(GUARD)]) -> None:
-    await websocket.accept()
+async def live(websocket: WebSocket, user: Annotated[CurrentUser, Depends(GUARD)]) -> None:
     hub: Hub = websocket.app.state.hub
-    conn = Conn(websocket, websocket.app.state.redis)
+    cap = websocket.app.state.settings.ws_max_sockets_per_session
+    # Counted and registered with no await in between: parallel handshakes cannot both pass.
+    if sum(c.session_id == user.session_id for c in hub.conns) >= cap:
+        raise WebSocketException(1008, "Too many sockets for this session")
+    conn = Conn(websocket, websocket.app.state.redis, user)
     hub.conns.add(conn)
-    loops = (conn.receive_loop(), conn.flush_loop(), conn.revalidate_loop())
-    tasks = [asyncio.create_task(loop) for loop in loops]
+    tasks: list[asyncio.Task[None]] = []
     try:
+        await websocket.accept()
+        loops = (conn.receive_loop(), conn.flush_loop(), conn.revalidate_loop())
+        tasks = [asyncio.create_task(loop) for loop in loops]
         done, _pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
     finally:
         hub.conns.discard(conn)

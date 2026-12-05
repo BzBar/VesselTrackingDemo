@@ -10,6 +10,7 @@ import json
 import socket
 import statistics
 import time
+import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -31,8 +32,9 @@ from test_auth import (  # pytest fixtures: see per-file-ignores
     settings,
 )
 from test_rbac import add_user
-from vtc_api import tracks
+from vtc_api import auth, rbac, tracks
 from vtc_api.app import create_app
+from vtc_api.auth import CurrentUser
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import ConnectionClosed, InvalidStatus
 
@@ -320,6 +322,11 @@ async def test_invalid_messages_answered_with_error(
         assert await recv(sock) == {"type": "pong"}
 
 
+USER = CurrentUser(
+    id=uuid.uuid4(), email="u@vtc.test", display_name="U", roles=["viewer"], session_id="s"
+)
+
+
 class StuckSocket:
     """A client that stopped reading: every send blocks."""
 
@@ -329,7 +336,7 @@ class StuckSocket:
 
 async def test_slow_consumer_coalesces_then_closes(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(tracks, "SEND_TIMEOUT_S", 0.2)
-    conn = tracks.Conn(StuckSocket(), Redis())  # type: ignore[arg-type]
+    conn = tracks.Conn(StuckSocket(), Redis(), USER)  # type: ignore[arg-type]
     conn.sub = tracks.Subscribe(type="subscribe", bbox=(99, 6, 104, 14))
     for i in range(50):
         d = tracks.parse_delta(
@@ -399,6 +406,12 @@ def test_parse_track_tolerates_lua_numbers_and_partial_hashes() -> None:
     assert t is not None and (t.ts, t.lon, t.speed_kts, t.stale) == (1733400000000, 0, None, True)
     assert tracks.parse_track({**base, "ts": "nan"}) is None
     assert tracks.parse_track({**base, "ts": "1", "lat": "inf"}) is None
+    assert tracks.parse_track({**base, "ts": "inf"}) is None  # int(inf): OverflowError
+    assert tracks.parse_track({**base, "ts": "-1e999"}) is None
+    d = tracks.parse_delta(
+        json.dumps({"upserts": [{**base, "ts": "inf"}], "stale": [], "removed": []})
+    )
+    assert d is not None and d.upserts == []
     assert tracks.parse_track({**base}) is None  # no ts
     assert tracks.parse_track(dict.fromkeys(tracks.FIELDS)) is None  # HMGET of a missing key
     assert tracks.parse_delta("{") is None
@@ -406,11 +419,17 @@ def test_parse_track_tolerates_lua_numbers_and_partial_hashes() -> None:
 
 
 async def test_perf_smoke_clients_x_2k_tracks(
-    app_url: tuple[LifespanClient, str], pg_url: str, r: Redis
+    settings: dict[str, Any], pg_url: str, r: Redis
 ) -> None:
     """Loose CI check of NFR-3 (p95 < 2 s publish -> client); the 100-client harness is T-405."""
     n_clients, n_tracks, seconds = 50, 2000, 4
-    c, url = app_url
+    async with serve({**settings, "ws_max_sockets_per_session": n_clients}) as (c, url):
+        await perf_smoke(c, url, pg_url, r, n_clients, n_tracks, seconds)
+
+
+async def perf_smoke(
+    c: LifespanClient, url: str, pg_url: str, r: Redis, n_clients: int, n_tracks: int, seconds: int
+) -> None:
     cookie = await viewer(c, pg_url)
     socks = [await ws(url, cookie).__aenter__() for _ in range(n_clients)]
     try:
@@ -446,3 +465,109 @@ async def test_perf_smoke_clients_x_2k_tracks(
     finally:
         for sock in socks:
             await sock.close()
+
+
+class Collect:
+    """Stand-in for a Conn: records resync requests from the Hub."""
+
+    def __init__(self) -> None:
+        self.resync = False
+        self.session_id = ""
+
+    def apply(self, d: tracks.Delta) -> None:
+        pass
+
+
+async def test_hub_resyncs_after_pubsub_connection_drop(redis_url: str, r: Redis) -> None:
+    hub = tracks.Hub(redis_url)
+    conn = Collect()
+    hub.conns.add(conn)  # type: ignore[arg-type]
+    task = asyncio.create_task(hub.run())
+
+    async def subscribed() -> None:
+        while (await r.pubsub_numsub("tracks.delta"))[0][1] < 1:
+            await asyncio.sleep(0.05)
+
+    try:
+        await asyncio.wait_for(subscribed(), 5)
+        conn.resync = False
+        assert await r.client_kill_filter(_type="pubsub") >= 1
+        async with asyncio.timeout(5):
+            while not conn.resync:  # a silent reconnect would never set it
+                await asyncio.sleep(0.05)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        await hub.aclose()
+
+
+async def test_ws_revalidation_does_not_refresh_idle_timer(
+    app_url: tuple[LifespanClient, str], pg_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(tracks, "REVALIDATE_S", 0.1)
+    c, url = app_url
+    start = auth.now()
+    async with ws(url, await viewer(c, pg_url)) as sock:
+        await subscribe(sock)
+        monkeypatch.setattr(auth, "now", lambda: start + 20 * 60)
+        await asyncio.sleep(0.4)  # revalidated a few times, 20 min "later": still open
+        await sock.send(json.dumps({"type": "ping"}))
+        assert await recv(sock) == {"type": "pong"}
+        monkeypatch.setattr(auth, "now", lambda: start + 31 * 60)  # idle since login
+        with pytest.raises(ConnectionClosed) as closed:
+            while True:
+                await recv(sock)
+        assert closed.value.rcvd is not None and closed.value.rcvd.code == 4401
+
+
+async def test_sockets_per_session_capped(settings: dict[str, Any], pg_url: str) -> None:
+    async with serve({**settings, "ws_max_sockets_per_session": 2}) as (c, url):
+        cookie = await viewer(c, pg_url)
+        async with ws(url, cookie) as s1, ws(url, cookie) as s2:
+            with pytest.raises(InvalidStatus) as refused:
+                async with ws(url, cookie):
+                    pass
+            assert refused.value.response.status_code == 403
+            c.cookies.clear()  # else login rotates (deletes) the first session
+            other = await viewer(c, pg_url)  # another session is not affected
+            async with ws(url, other) as s3:
+                await subscribe(s3)
+            await subscribe(s1)
+            await subscribe(s2)
+        hub = c.app.state.hub
+        async with asyncio.timeout(3):  # the server drops closed sockets right after the close
+            while hub.conns:
+                await asyncio.sleep(0.05)
+        async with ws(url, cookie) as s4:  # closed sockets free their slots
+            await subscribe(s4)
+
+
+def alert_message(**over: Any) -> dict[str, Any]:
+    return {
+        "id": str(uuid.uuid4()), "geofence_id": str(uuid.uuid4()), "geofence_name": "Gulf block",
+        "asset_id": None, "track_id": "vessel:567000001", "rule_type": "entry_exit",
+        "severity": "warning", "reason": "Entered zone (PSV)", "lat": 10.5, "lon": 101.5,
+        "opened_at": "2026-12-05T00:00:00Z", "status": "open", **over,
+    }  # fmt: skip
+
+
+async def test_alerts_forwarded_only_to_alert_viewers(
+    app_url: tuple[LifespanClient, str], pg_url: str, r: Redis, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(rbac.ROLE_PERMISSIONS, "gis_admin", frozenset({rbac.Permission.MAP_VIEW}))
+    c, url = app_url
+    seer = await viewer(c, pg_url)
+    c.cookies.clear()
+    blind = await viewer(c, pg_url, "gis_admin")
+    async with ws(url, seer) as s1, ws(url, blind) as s2:
+        await subscribe(s1)
+        await subscribe(s2)
+        good = alert_message()
+        await r.publish("alerts.new", json.dumps(alert_message(lat="x")))  # dropped
+        await r.publish("alerts.new", "{")
+        await r.publish("alerts.new", json.dumps(good))
+        got = await recv(s1)
+        assert got["type"] == "alert.new" and got["alert"]["id"] == good["id"]
+        assert got["alert"]["track_id"] == "vessel:567000001"
+        with pytest.raises(TimeoutError):
+            await recv(s2, 1.5)

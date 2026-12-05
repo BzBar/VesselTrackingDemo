@@ -496,3 +496,363 @@ async def test_load_2000_tracks_at_1hz_fusion_lag_p95_under_300ms(
 ) -> None:
     _, p95 = await load_lags(sql, make_worker, redis_url, ticks=60)
     assert p95 < 0.3  # T-206 acceptance, on the reference host
+
+
+# --- geofences (T-208) ---
+
+FIXTURES = Path(__file__).resolve().parents[3] / "packages" / "fixtures"
+GULF_BLOCK = "SRID=4326;POLYGON((101 10, 102 10, 102 11, 101 11, 101 10))"
+
+
+async def add_geofence(sql: Callable[..., Any], rule_type: str = "entry_exit") -> str:
+    rows = await sql(
+        "INSERT INTO geofences (name, geom, source, rule_type, target_mode, severity, color,"
+        " max_speed_kts, max_loiter_minutes)"
+        " VALUES ('Gulf block', :g, 'drawn', :r, 'all', 'warning', '#EF4444', 12, 0.01)"
+        " RETURNING id",
+        g=GULF_BLOCK, r=rule_type,
+    )  # fmt: skip
+    return str(rows[0][0])
+
+
+def at(
+    lat: float, lon: float = 101.5, identifier: str = "567000001", speed: float = 10
+) -> NormalizedTrack:
+    return NormalizedTrack(
+        source_id="s", domain="vessel", identifier=identifier, ts=datetime.now(UTC), lat=lat,
+        lon=lon, speed_kts=speed, name="PSV Gulf One", callsign="HSB001",
+    )  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    "scenario",
+    json.loads((FIXTURES / "geofence_scenarios.json").read_text("utf-8"))["scenarios"],
+    ids=lambda s: s["name"],
+)
+async def test_fixture_scenarios_same_alerts_with_a_restart_before_every_step(
+    make_worker: Callable[..., Worker], redis_url: str, scenario: dict[str, Any]
+) -> None:
+    """Each step runs on a fresh evaluator: presence comes back from Redis only."""
+    from vtc_domain.models import GeofenceZone
+    from vtc_worker.geofencing import GeofenceEvaluator, Rules
+
+    assets = json.loads((FIXTURES / "geofence_scenarios.json").read_text("utf-8"))["assets"]
+    redis = Redis.from_url(redis_url, decode_responses=True)
+    await redis.flushdb()
+    worker = make_worker({})
+    rules = Rules([GeofenceZone.model_validate(r) for r in scenario["rules"]])
+    try:
+        for step in scenario["steps"]:
+            ev = GeofenceEvaluator(redis, worker.db, 900)
+            ev.rules = rules
+            fed = {}
+            for u in step["assets"]:
+                a = {**assets[u["ref"]], **u}
+                ev.attrs[a["id"]] = (a["assetType"], a["fleetGroup"])
+                fed[a["id"]] = NormalizedTrack(
+                    source_id="sim", domain=a["domain"], identifier=a["identifier"],
+                    ts=datetime.now(UTC), lat=a["lat"], lon=a["lon"], speed_kts=a["speedKts"],
+                    name=a["name"], callsign=a["callsign"],
+                )  # fmt: skip
+            ev.feed(fed)
+            alerts = await ev.tick(step["nowMs"] / 1000)
+            await ev.save_presence(step["nowMs"] / 1000)  # no DB here: fixture rule ids
+            got = [a.model_dump(by_alias=True, exclude={"id"}) for a in alerts]
+            assert got == step["alerts"], step["nowMs"]
+    finally:
+        await redis.aclose()
+        await worker.aclose()
+
+
+async def test_alert_written_once_across_restarts_and_lost_presence(
+    sql: Callable[..., Any], make_worker: Callable[..., Worker], redis_url: str
+) -> None:
+    from vtc_worker.geofencing import GeofenceEvaluator
+
+    await sql("DELETE FROM geofences")
+    fence = await add_geofence(sql, "exclusion_breach")
+    redis = Redis.from_url(redis_url, decode_responses=True)
+    await redis.flushdb()
+    pubsub = redis.pubsub()
+    await pubsub.subscribe("alerts.new")
+    worker = make_worker({})
+
+    async def run(*positions: float) -> int:
+        """A fresh evaluator (restart) sees the track at each latitude, 1 s apart."""
+        ev = GeofenceEvaluator(worker.redis, worker.db, 900)
+        await ev.load()
+        rows = 0
+        for i, lat in enumerate(positions):
+            ev.feed({"vessel:567000001": at(lat)})
+            rows += await ev.step(time.time() + i)
+        return rows
+
+    try:
+        assert await run(9.5, 10.5) == 1  # outside, then breach
+        alert = (await sql("SELECT geofence_id, track_id, status, dedupe_key FROM alerts"))[0]
+        assert alert == (
+            uuid.UUID(fence),
+            "vessel:567000001",
+            "open",
+            f"{fence}:vessel:567000001:in",
+        )
+        msg = await pubsub.get_message(ignore_subscribe_messages=True, timeout=2)
+        msg = msg or await pubsub.get_message(ignore_subscribe_messages=True, timeout=2)
+        assert msg is not None
+        body = json.loads(msg["data"])
+        assert (body["geofence_name"], body["status"], body["lat"]) == ("Gulf block", "open", 10.5)
+        assert body["reason"] == "Exclusion zone breach at 10.0 kts"
+        assert await run(10.5, 10.5) == 0  # restart: presence from Redis, nothing new
+        await redis.delete("geofence:presence:vessel:567000001")  # lost presence: engine re-fires
+        assert await run(10.5) == 0  # ... but the open alert dedupes it
+        await sql("UPDATE alerts SET status = 'acknowledged'")
+        assert await run(9.5, 10.5) == 1  # acknowledged: a new breach opens a new alert
+        assert await run(10.5) == 0
+        await redis.delete("geofence:presence:vessel:567000001")
+        assert await run(10.5) == 0  # the new open one dedupes again
+        statuses = await sql("SELECT status FROM alerts ORDER BY opened_at")
+        assert statuses == [("acknowledged",), ("open",)]
+    finally:
+        await pubsub.aclose()
+        await redis.aclose()
+        await worker.aclose()
+
+
+class Crossing:
+    """Sails north across the Gulf block, one report every 0.2 s."""
+
+    kind = "simulator"
+
+    async def run(self, ctx: AdapterContext) -> None:
+        lat = 9.8
+        while True:
+            ctx.emit([at(lat)])
+            lat += 0.05
+            await asyncio.sleep(0.2)
+
+
+async def test_running_worker_reloads_rules_on_config_changed_and_opens_alert(
+    sql: Callable[..., Any], make_worker: Callable[..., Worker], redis_url: str
+) -> None:
+    await sql("DELETE FROM geofences")
+    sid = await add_source(sql)
+    await sql("UPDATE data_sources SET enabled = true WHERE id = :id", id=sid)
+    redis = Redis.from_url(redis_url, decode_responses=True)
+    pubsub = redis.pubsub()
+    await pubsub.subscribe("alerts.new")
+    worker = make_worker({"simulator": Crossing})
+    stop = asyncio.Event()
+    running = asyncio.create_task(worker.run(stop))
+    try:
+        await until(lambda: worker.heartbeat.exists())
+        assert worker.geofences.rules.zones == []
+        fence = await add_geofence(sql)  # entry_exit
+        msg = {"entity": "geofence", "id": fence, "action": "created"}
+        await redis.publish("config.changed", json.dumps(msg))
+        await until(lambda: len(worker.geofences.rules.zones) == 1)
+
+        async def alert_row() -> bool:
+            return bool(await sql("SELECT 1 FROM alerts WHERE geofence_id = :g", g=fence))
+
+        await until(alert_row, timeout=15)
+        rows = await sql("SELECT reason, status, track_id FROM alerts")
+        assert rows == [("Entered zone ()", "open", "vessel:567000001")]  # no asset type known
+        seen = None
+        while seen is None or seen["type"] != "message":
+            seen = await pubsub.get_message(timeout=2)
+            assert seen is not None
+        assert json.loads(seen["data"])["geofence_id"] == fence
+    finally:
+        stop.set()
+        await asyncio.wait_for(running, 15)
+        await pubsub.aclose()
+        await redis.aclose()
+
+
+def exclusion_rules() -> Any:
+    from vtc_domain.models import GeofenceZone
+    from vtc_worker.geofencing import Rules
+
+    return Rules(
+        [
+            GeofenceZone.model_validate(
+                {
+                    "id": "r-x",
+                    "name": "Gulf block",
+                    "description": "",
+                    "source": "drawn",
+                    "geometry": {
+                        "kind": "polygon",
+                        "rings": [[[10, 101], [10, 102], [11, 102], [11, 101], [10, 101]]],
+                    },
+                    "ruleType": "exclusion_breach",
+                    "targetMode": "all",
+                    "targetValues": [],
+                    "severity": "warning",
+                    "enabled": True,
+                    "color": "#ff0000",
+                }  # fmt: skip
+            )
+        ]
+    )
+
+
+async def test_track_fed_while_presence_loads_waits_for_its_presence(
+    make_worker: Callable[..., Worker], redis_url: str
+) -> None:
+    from vtc_worker.geofencing import GeofenceEvaluator
+
+    redis = Redis.from_url(redis_url, decode_responses=True)
+    await redis.flushdb()
+    worker = make_worker({})
+    rules, now = exclusion_rules(), time.time()
+    try:
+        before = GeofenceEvaluator(redis, worker.db, 900)  # the run before the restart
+        before.rules = rules
+        before.feed({"vessel:late": at(9.5, identifier="late")})
+        await before.tick(now)
+        before.feed({"vessel:late": at(10.5, identifier="late")})
+        assert len(await before.tick(now + 1)) == 1  # breach (its row is stored meanwhile)
+        await before.save_presence(now + 1)
+
+        ev = GeofenceEvaluator(redis, worker.db, 900)  # restart
+        ev.rules = rules
+        ev.feed({"vessel:early": at(9.5, identifier="early")})
+        load = ev.load_presence
+
+        async def slow_load(keys: list[str]) -> None:
+            ev.feed({"vessel:late": at(10.5, identifier="late")})  # fusion runs during the await
+            await load(keys)
+
+        ev.load_presence = slow_load  # type: ignore[method-assign]
+        assert await ev.tick(now + 2) == []  # "late" is not a first sighting inside the zone
+        ev.load_presence = load  # type: ignore[method-assign]
+        assert await ev.tick(now + 3) == []  # its presence is loaded now: still inside
+        assert ev.presence["r-x::vessel:late"].inside
+    finally:
+        await redis.aclose()
+        await worker.aclose()
+
+
+async def test_presence_saved_only_after_the_alert_is_stored(
+    sql: Callable[..., Any], make_worker: Callable[..., Worker], redis_url: str
+) -> None:
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+    from vtc_worker.geofencing import GeofenceEvaluator
+
+    await sql("DELETE FROM geofences")
+    fence = await add_geofence(sql, "exclusion_breach")
+    redis = Redis.from_url(redis_url, decode_responses=True)
+    await redis.flushdb()
+    worker = make_worker({})
+    down = create_async_engine("postgresql+asyncpg://x:y@127.0.0.1:1/x")
+    key = "geofence:presence:vessel:567000001"
+    try:
+        ev = GeofenceEvaluator(redis, worker.db, 900)
+        await ev.load()
+        ev.feed({"vessel:567000001": at(9.5)})
+        await ev.step(time.time())
+        ev.db = async_sessionmaker(down)  # PostgreSQL goes down
+        ev.feed({"vessel:567000001": at(10.5)})
+        with pytest.raises(OSError):
+            await ev.step(time.time() + 1)
+        assert str((await redis.hgetall(key))[fence]).startswith("0,")  # breach not claimed
+        with pytest.raises(OSError):
+            await ev.step(time.time() + 2)  # still queued, still unsaved
+        assert str((await redis.hgetall(key))[fence]).startswith("0,")
+        ev.db = worker.db  # back up: the queued alert is inserted, then presence saved
+        assert await ev.step(time.time() + 3) == 1
+        assert str((await redis.hgetall(key))[fence]).startswith("1,")
+        assert (await sql("SELECT count(*) FROM alerts"))[0][0] == 1
+    finally:
+        await down.dispose()
+        await redis.aclose()
+        await worker.aclose()
+
+
+async def test_rejected_alert_does_not_block_others_and_is_dropped_after_max_tries(
+    sql: Callable[..., Any], make_worker: Callable[..., Worker], redis_url: str
+) -> None:
+    from vtc_worker.geofencing import MAX_TRIES, GeofenceEvaluator, Pending
+
+    await sql("DELETE FROM geofences")
+    await add_geofence(sql, "exclusion_breach")
+    redis = Redis.from_url(redis_url, decode_responses=True)
+    await redis.flushdb()
+    worker = make_worker({})
+    try:
+        ev = GeofenceEvaluator(redis, worker.db, 900)
+        await ev.load()
+        ev.feed({"vessel:567000001": at(10.5)})
+        (good,) = await ev.tick(time.time())  # spawned inside: immediate breach
+        poison = good.model_copy(update={"severity": "bogus", "asset_id": "vessel:other"})
+        ev.unsent.insert(0, Pending(poison, "poison"))
+        assert await ev.persist() == 1  # the good one is stored despite the bad one
+        assert [p.tries for p in ev.unsent] == [1]
+        for _ in range(MAX_TRIES - 1):
+            assert await ev.persist() == 0
+        assert ev.unsent == []
+        assert (await sql("SELECT track_id FROM alerts")) == [("vessel:567000001",)]
+    finally:
+        await redis.aclose()
+        await worker.aclose()
+
+
+@pytest.mark.parametrize("rule_type", ["loiter_limit", "speed_limit"])
+async def test_loiter_and_speed_alert_once_per_stay(
+    sql: Callable[..., Any], make_worker: Callable[..., Worker], redis_url: str, rule_type: str
+) -> None:
+    """Max loiter 0.01 min / max speed 12 kts; the engine repeats every 18 s while it lasts."""
+    from vtc_worker.geofencing import GeofenceEvaluator
+
+    await sql("DELETE FROM geofences")
+    await add_geofence(sql, rule_type)
+    redis = Redis.from_url(redis_url, decode_responses=True)
+    await redis.flushdb()
+    worker = make_worker({})
+    t0 = time.time()
+
+    async def run(*steps: tuple[float, float]) -> int:
+        """A fresh evaluator (restart) sees the track at (seconds after t0, latitude)."""
+        ev = GeofenceEvaluator(worker.redis, worker.db, 900)
+        await ev.load()
+        rows = 0
+        for t, lat in steps:
+            ev.feed({"vessel:567000001": at(lat, speed=15)})
+            rows += await ev.step(t0 + t)
+        return rows
+
+    try:
+        assert await run((0, 9.5), (1, 10.5), (3, 10.5)) == 1  # enter, then over the limit
+        assert await run((25, 10.5), (50, 10.5)) == 0  # repeats (and a restart) while open
+        await sql("UPDATE alerts SET status = 'acknowledged'")
+        assert await run((75, 10.5), (100, 10.5)) == 0  # ack silences the rest of the stay
+        await sql("UPDATE alerts SET status = 'resolved', resolved_at = now()")
+        assert await run((125, 10.5)) == 0  # so does a resolve
+        # A new stay alerts (loiter still waits out the engine's 18 s cooldown from t=125).
+        assert await run((126, 9.5), (127, 10.5), (150, 10.5)) == 1
+        assert (await sql("SELECT count(*) FROM alerts"))[0][0] == 2
+    finally:
+        await redis.aclose()
+        await worker.aclose()
+
+
+async def test_presence_refresh_marks_only_tracks_with_a_written_hash(
+    make_worker: Callable[..., Worker], redis_url: str
+) -> None:
+    from vtc_worker.geofencing import GeofenceEvaluator
+
+    redis = Redis.from_url(redis_url, decode_responses=True)
+    worker = make_worker({})
+    try:
+        ev = GeofenceEvaluator(redis, worker.db, 900)  # no rules: nothing to write
+        ev.feed({"vessel:a": at(9.5, identifier="a")})
+        await ev.tick(time.time())
+        await ev.save_presence(time.time())
+        assert ev.refreshed == {}
+        ev.rules = exclusion_rules()
+        ev.feed({"vessel:a": at(9.5, identifier="a")})  # still due: dirty again
+        assert "vessel:a" in ev.dirty
+    finally:
+        await redis.aclose()
+        await worker.aclose()

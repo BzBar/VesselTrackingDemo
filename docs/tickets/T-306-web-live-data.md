@@ -22,6 +22,7 @@ See [SPEC.md](../../SPEC.md).
 
 ## Scope
 **In**
+- **Must do (from T-208 audit):** publish `alert.updated` after ack/resolve commit (Redis + WS) and apply it in the web alert list so other screens update live
 - WS client with reconnect and bbox subscribe on map move
 - Alerts list/ack/resolve from the API + `alert.*` events
 - Staleness and source badges on tracks

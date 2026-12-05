@@ -114,6 +114,9 @@ def test_every_api_route_declares_access() -> None:
         **crud("/api/v1/basemaps", "{basemap_id}", "map:view", "gis:manage"),
         ("GET", "/api/v1/tracks"): "map:view",
         ("GET", "/api/v1/tracks/{track_id}"): "map:view",
+        ("GET", "/api/v1/alerts"): "alerts:view",
+        ("POST", "/api/v1/alerts/{alert_id}/ack"): "alerts:handle",
+        ("POST", "/api/v1/alerts/{alert_id}/resolve"): "alerts:handle",
     }
 
 

@@ -17,7 +17,7 @@ from fastapi.routing import APIRoute, APIWebSocketRoute, RouteContext, iter_rout
 from starlette.exceptions import HTTPException
 from starlette.routing import BaseRoute
 
-from vtc_api.auth import CurrentUser, current_user, public
+from vtc_api.auth import CurrentUser, current_user, public, signed_in
 
 API_PREFIX = "/api/v1"
 
@@ -66,7 +66,8 @@ class require_ws:
     """WebSocket variant of `require` that also checks Origin (CsrfMiddleware and CORS skip
     websocket scopes): exact match against ALLOWED_ORIGINS, a missing Origin is refused.
     Raises WebSocketException, which refuses the handshake (HTTP 403) before accept; the
-    gateway calls it again on an open socket and closes with the code (4401 / 4403 / 1008)."""
+    gateway calls it again on an open socket and closes with the code (4401 / 4403 / 1008).
+    Never refreshes the session's idle timer: an open socket alone is not user activity."""
 
     permission: Permission
 
@@ -76,7 +77,7 @@ class require_ws:
         try:
             # Own DB session: get_db would hold a pooled connection for the socket's lifetime.
             async with websocket.app.state.db() as db:
-                user = await current_user(websocket, db)
+                user = await signed_in(websocket, db, refresh=False)
             return await require(self.permission)(user)
         except HTTPException as exc:
             raise WebSocketException(4401 if exc.status_code == 401 else 4403) from None

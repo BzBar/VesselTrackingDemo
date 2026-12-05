@@ -346,6 +346,8 @@ def test_no_http_path_creates_users_without_an_admin() -> None:
         "/api/v1/gis/layers/{layer_id}": "gis:manage",
         "/api/v1/basemaps": "gis:manage",
         "/api/v1/basemaps/{basemap_id}": "gis:manage",
+        "/api/v1/alerts/{alert_id}/ack": "alerts:handle",
+        "/api/v1/alerts/{alert_id}/resolve": "alerts:handle",
     }
 
 

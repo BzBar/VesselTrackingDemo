@@ -25,6 +25,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from vtc_api import (
+    alerts,
     audit_view,
     auth,
     basemaps,
@@ -84,6 +85,7 @@ api_v1.include_router(layers.router)
 api_v1.include_router(basemaps.router)
 api_v1.include_router(feeds.router)
 api_v1.include_router(tracks.router)
+api_v1.include_router(alerts.router)
 api_v1.include_router(tracks.ws_router)
 
 
@@ -266,6 +268,7 @@ def create_app(settings: Settings, probes: Mapping[str, Probe] | None = None) ->
         hub.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await hub
+        await app.state.hub.aclose()
         await engine.dispose()
         await redis.aclose()
 
@@ -280,7 +283,8 @@ def create_app(settings: Settings, probes: Mapping[str, Probe] | None = None) ->
     app.state.settings = settings
     app.state.redis = redis
     app.state.db = async_sessionmaker(engine, expire_on_commit=False)
-    app.state.hub = tracks.Hub(redis)  # one tracks.delta subscriber per process (T-207)
+    # One tracks.delta + alerts.new subscriber per process (T-207, T-208), own Redis client.
+    app.state.hub = tracks.Hub(settings.redis_url.get_secret_value())
     app.state.egress = EgressSettings()  # INTERNAL_ALLOWLIST also gates http config URLs
     app.state.fetch = functools.partial(safe_fetch, settings=app.state.egress)  # tests swap it
 

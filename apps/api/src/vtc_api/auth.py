@@ -110,8 +110,11 @@ async def save_session(
     return bool(await redis.set(key, value, ex=ex, xx=refresh, nx=not refresh))
 
 
-async def load_session(request: HTTPConnection) -> tuple[str, dict[str, Any]] | None:
-    """Valid session for the request cookie, with last-seen refreshed; None otherwise."""
+async def load_session(
+    request: HTTPConnection, *, refresh: bool = True
+) -> tuple[str, dict[str, Any]] | None:
+    """Valid session for the request cookie, with last-seen refreshed (unless `refresh` is
+    False: background re-checks such as WebSocket revalidation are not activity); else None."""
     settings, redis = state(request)
     sid = request.cookies.get(SESSION_COOKIE)
     raw = await redis.get(session_key(sid)) if sid else None
@@ -125,6 +128,8 @@ async def load_session(request: HTTPConnection) -> tuple[str, dict[str, Any]] | 
     ):
         await redis.delete(session_key(sid))
         return None
+    if not refresh:
+        return sid, data
     data["last_seen"] = t
     if not await save_session(redis, settings, sid, data, refresh=True):
         return None
@@ -207,7 +212,14 @@ def public() -> None:
 
 async def current_user(request: HTTPConnection, db: Db) -> CurrentUser:
     """Signed-in user; status and roles come from the DB on every request (or WebSocket check)."""
-    loaded = await load_session(request)
+    return await signed_in(request, db)
+
+
+async def signed_in(
+    request: HTTPConnection, db: AsyncSession, *, refresh: bool = True
+) -> CurrentUser:
+    """current_user without FastAPI: `refresh=False` leaves the idle timer alone (WebSocket)."""
+    loaded = await load_session(request, refresh=refresh)
     if loaded is None:
         raise HTTPException(401, "Not authenticated")
     sid, data = loaded

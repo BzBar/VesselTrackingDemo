@@ -253,7 +253,7 @@ class Geofence(Base):
 
 class Alert(Base):
     """Kept 1 year after resolution (NFR-6): purge_expired_alerts() (migration 0001), run daily
-    by the worker (T-201) through vtc_api.db.maintenance."""
+    by the worker (T-201) through vtc_api.db.maintenance. Written by vtc_worker.geofencing."""
 
     __tablename__ = "alerts"
     __table_args__ = (
@@ -266,6 +266,21 @@ class Alert(Base):
         Index("ix_alerts_status_opened_at", "status", "opened_at"),
         Index("ix_alerts_asset_id", "asset_id"),
         Index("ix_alerts_geofence_id", "geofence_id"),
+        # One OPEN alert per geofence x track x in/out (T-208 worker dedupe); once acknowledged,
+        # the next breach opens a new alert.
+        Index(
+            "uq_alerts_dedupe_key_open",
+            "dedupe_key",
+            unique=True,
+            postgresql_where="status = 'open'",
+        ),
+        # Loiter / speed keys (rule:track:stay:{enteredAtMs}): one alert per stay, any status.
+        Index(
+            "uq_alerts_dedupe_key_stay",
+            "dedupe_key",
+            unique=True,
+            postgresql_where="dedupe_key LIKE '%:stay:%'",
+        ),
     )
     id: Pk = uuid_pk()
     geofence_id: Mapped[uuid.UUID | None] = mapped_column(
@@ -281,6 +296,9 @@ class Alert(Base):
     ack_by: Mapped[uuid.UUID | None] = user_fk()
     ack_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    resolved_by: Mapped[uuid.UUID | None] = user_fk()
+    track_id: Mapped[str | None] = mapped_column(Text)  # live track key `domain:identifier`
+    dedupe_key: Mapped[str | None] = mapped_column(Text)
 
 
 class GisLayer(Base):

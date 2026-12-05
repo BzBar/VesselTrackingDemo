@@ -65,6 +65,8 @@ class Settings(BaseSettings):
     login_ip_max_failures: int = Field(default=30, ge=1)  # per client IP per window
     lockout_max_failures: int = Field(default=5, ge=1)  # per account per window
     lockout_minutes: int = Field(default=15, ge=1)
+    # Per uvicorn process (T-208): N workers allow up to N x this many sockets per session.
+    ws_max_sockets_per_session: int = Field(default=5, ge=1)
     # Wind grid (T-107). Defaults = legacy Thailand grid; at most 20x20 points per upstream call.
     weather_lat_min: float = Field(default=5.5, ge=-90, le=90)
     weather_lat_max: float = Field(default=15.5, ge=-90, le=90)

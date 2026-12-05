@@ -1,4 +1,5 @@
-"""Worker runtime: supervisor + config reload + health + daily maintenance + graceful shutdown."""
+"""Worker runtime: supervisor + config reload + health + daily maintenance + graceful shutdown,
+plus geofence evaluation after fusion (vtc_worker.geofencing)."""
 
 import asyncio
 import json
@@ -26,6 +27,7 @@ from vtc_worker.adapters import (
 )
 from vtc_worker.free_feeds import FREE_FEEDS
 from vtc_worker.fusion import LOWEST, LiveStore, Rank, TrackMerger
+from vtc_worker.geofencing import GeofenceEvaluator
 from vtc_worker.settings import WorkerSettings
 from vtc_worker.simulator import SimulatorAdapter
 from vtc_worker.supervisor import Supervisor
@@ -94,6 +96,7 @@ class Worker:
             settings.fusion_expire_after_s,
         )  # fmt: skip
         self.lags: list[float] = []  # seconds, enqueue -> Redis write, since the last log
+        self.geofences = GeofenceEvaluator(self.redis, self.db, settings.fusion_expire_after_s)
 
     async def run(self, stop: asyncio.Event) -> None:
         """Until `stop` is set, then: stop adapters, drain the queue (bounded), close DB/Redis."""
@@ -101,7 +104,13 @@ class Worker:
         fusion = asyncio.create_task(self.fusion())
         loops = [
             asyncio.create_task(c)
-            for c in (self.reconcile_loop(), self.listen(), self.maintain(), self.snapshots())
+            for c in (
+                self.reconcile_loop(),
+                self.listen(),
+                self.maintain(),
+                self.snapshots(),
+                self.geofences.run(),
+            )  # fmt: skip
         ]
         try:
             await stop.wait()
@@ -150,6 +159,7 @@ class Worker:
         """Full reload on start, on every config.changed and every interval (pub/sub can drop)."""
         while True:
             self.wake.clear()
+            evals, self.geofences.durations = sorted(self.geofences.durations), []
             try:
                 sources = await self.load_sources()
                 self.ranks = {
@@ -160,12 +170,15 @@ class Worker:
                 await self.supervisor.reconcile(sources)
                 for sid in gone:  # disabled or deleted: a re-enable starts a fresh auto-off
                     await self.deadlines.clear(deadline_key(sid, "off_at"))
+                await self.geofences.load()
                 lags, self.lags = sorted(self.lags), []
                 log.info(
                     "reconciled", running=len(self.supervisor.running), queued=self.queue.qsize(),
                     consumed=self.consumed, dropped=self.queue.dropped,
                     rejected=self.queue.rejected, **self.merger.counts,
                     lag_p50_ms=percentile_ms(lags, 0.5), lag_p95_ms=percentile_ms(lags, 0.95),
+                    geofences=len(self.geofences.rules.zones),
+                    geofence_eval_p95_ms=percentile_ms(evals, 0.95),
                 )  # fmt: skip
             except Exception:
                 log.exception("reconcile_failed")
@@ -254,7 +267,9 @@ class Worker:
                         break
                     batch = self.queue.get_nowait()
             try:
+                fused = self.merger.accepted  # write() takes it
                 await self.store.write(self.merger, time.time())
+                self.geofences.feed(fused)  # T-208: evaluated by geofences.run()
                 done = time.monotonic()
                 self.lags.extend(done - at for at in stamps)
             except Exception:
