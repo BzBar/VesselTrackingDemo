@@ -2,7 +2,7 @@
 
 Snapshot of progress, decisions and open items. Plan: [SPEC.md](SPEC.md). Tickets and execution order: [docs/tickets/README.md](docs/tickets/README.md).
 
-_Last updated: 2026-12-05, after T-304 (`426b51b`) on branch `develop`, pushed to `origin` (github.com/BzBar/VesselTrackingDemo). Phases C0, C1 and C2 complete._
+_Last updated: 2026-12-05, after T-203 (`3ec7010`) on branch `develop`, pushed to `origin` (github.com/BzBar/VesselTrackingDemo). Phases C0, C1 and C2 complete; C3 in progress (T-206 next)._
 
 ## 1. Status at a glance
 
@@ -11,13 +11,13 @@ _Last updated: 2026-12-05, after T-304 (`426b51b`) on branch `develop`, pushed t
 | Core | C0 Foundation | T-001 – T-007 | ✅ Done |
 | Core | C1 Backend core | T-101 – T-110 | ✅ Done (10/10) |
 | Core | C2 Map/UI | T-301 – T-304 | ✅ Done (4/4) |
-| Core | C3 Live data | T-201 – T-208, T-305 – T-308 | ⏭ Next |
+| Core | C3 Live data | T-201 – T-208, T-305 – T-308 | 🔄 In progress (3/10: T-201, T-202, T-203) |
 | Enterprise | E1 – E3 | T-401 – T-408 | Not started (blocked on open questions Q1–Q7) |
 
 Quality gate at the last commit: `make lint typecheck test` is green.
-- pytest: 645 passed (including testcontainers PostGIS and Redis integration tests)
-- Vitest: 250 passed
-- Coverage: `vtc_api` 91%, `vtc_domain` 99%
+- pytest: 728 passed (including testcontainers PostGIS and Redis integration tests)
+- Vitest: 251 passed
+- Coverage: `vtc_api` 90%, `vtc_domain` 99%, `vtc_worker` 94% (gate 80%)
 - mypy --strict, ruff, ESLint, Prettier and tsc are clean
 
 ## 2. Completed tickets
@@ -45,6 +45,9 @@ Quality gate at the last commit: `make lint typecheck test` is green.
 | T-302 Map viewport split | `cac3b76` | 1.9k-LOC map → `map/{layers,tools,controls}`; imperative Leaflet updates; cleanup tested | PASS |
 | T-303 Drawer + server data | `366325c` | Drawer tabs as features; geofences, GIS layers, bookmarks, sources persisted via API (optimistic + rollback); FeatureServer snapshots visible to all map users | PASS after 1 fix |
 | T-304 Basemap config | `426b51b` | Basemaps from `/basemaps` (XYZ + ArcGIS tiles/export), per-theme defaults with "any" fallback, per-user choice, GIS-tab admin; dev seed via migration 0004 | PASS after 1 fix |
+| T-201 Worker framework | `6ded78f` | Supervised adapter per source (backoff 1→60 s, crash isolation); reconcile on start / `config.changed` / every 30 s; drop-oldest queue; health → `data_sources` + `source.status`; daily alert purge (Redis single-run guard); graceful SIGTERM | PASS |
+| T-202 Simulator adapter | `f821cc2` | Seed fleet (parity with web sim within 1e-6) or 2,000 synthetic tracks at 1 Hz (~5–18 ms/tick); `FEATURE_SIMULATOR` only; worker gets a minimal env (no session/OIDC/ArcGIS secrets) | PASS |
+| T-203 Free feeds | `3ec7010` | OpenSky + adsb.lol via `safe_fetch`; poll floors (API 422 + worker); Retry-After; off by default; auto-off persisted in Redis and audited; lowest fusion tier; attribution in UI; stronger error redaction. Live smoke: 90 + 29 tracks | PASS after 1 fix |
 
 ## 3. Decisions made (by the user)
 
@@ -63,15 +66,19 @@ Quality gate at the last commit: `make lint typecheck test` is green.
 
 | From | Item | Owner ticket |
 |---|---|---|
-| T-102 audit | Schedule `purge_expired_alerts()` daily | T-201 |
+| T-102 audit | Schedule `purge_expired_alerts()` daily | Done in T-201 |
 | T-103 audit | CSRF deny-by-default; roles read from DB | Done in T-104 |
 | T-104 audit | WebSocket handshake: session auth + Origin allowlist; WebSocket version of `current_user` | T-207 |
 | T-106 audit | Optional `ca_bundle` setting so the internal ArcGIS CA can be verified | Done in T-108 |
 | T-108 | ArcGIS token header vs `?token=`, strict service-name pattern: verify against the real internal server | T-407 |
 | T-108 | Permission for writing `data_sources.endpoint_url` | Done in T-109 (`data_sources:manage`) |
-| T-109 | `config.changed` is fire-and-forget: worker must reload on start and on a timer | T-208 |
+| T-109 | `config.changed` is fire-and-forget: worker must reload on start and on a timer | Done in T-201 |
 | T-108 | Source-test sample is snake_case; web must adapt | Done in T-110 |
-| T-110 | Demo AIS feed is a dev-only stand-in at `/api/v1/feeds/demo-ais` | T-202 |
+| T-110 | Demo AIS feed is a dev-only stand-in at `/api/v1/feeds/demo-ais` | Worker simulator done in T-202; endpoint removed in T-306 |
+| T-201 audit | Worker gets a minimal env; `stop_grace_period: 15s` | Done in T-202 |
+| T-201/T-203 audit | Error redaction: decrypted secret value + remaining edge cases (escaped quotes, double encoding, JSON arrays, `auth=`/`pwd=`) | T-205 |
+| T-202 audit | Bound the worker queue by total tracks, not batches | T-206 |
+| T-203 | Local `infra/compose/.env` `EGRESS_ALLOWLIST` overrides the dev default; it must list `opensky-network.org,api.adsb.lol` (added on the dev machine) | env setup |
 | T-107 | Web still calls legacy weather routes until the authenticated web client exists | Done in T-110 |
 
 ## 5. Open Low audit findings (not fixed, by the one-fix-round rule)
@@ -103,6 +110,10 @@ Each ticket file has the full list under "Open audit findings". The main themes:
   - Concurrent last-admin race (T-104).
   - Role-list consistency (T-104).
   - Shared fixtures in `conftest.py` (T-104).
+- **Worker (T-201–T-203):**
+  - Heartbeat is liveness only; healthcheck path hardcoded (T-201).
+  - Health report race between "ok" and "error" (T-201).
+  - `auto_off_minutes` has no upper bound; no per-provider quota guard (adsb.lol 500/day); adsb_v2 normaliser keeps the Thailand box (T-203).
 
 Suggestion: schedule one "hardening sweep" ticket before Core done (T-308) to close these.
 
@@ -120,7 +131,7 @@ Suggestion: schedule one "hardening sweep" ticket before Core done (T-308) to cl
 - **First admin:** `docker compose -f infra/compose/compose.yml -f infra/compose/compose.dev.yml --env-file infra/compose/.env exec fastapi vtc-admin create-admin --email you@example.com`. The password is read from the prompt.
 - **Test accounts (one per role):** `infra/compose/.env.test-users` (gitignored, chmod 600): `admin@`, `viewer@`, `dispatcher@`, `gis-admin@vtc.test`.
 - **Legacy server:** removed in T-110; `make dev` runs uvicorn (reload) + Vite.
-- **Dev DB leftovers:** smoke-test users from T-103 to T-107 (`smoke-*@vtc.local`, `smoke-t107@vtc.test`).
+- **Dev DB leftovers:** smoke-test users from T-103 to T-107 (`smoke-*@vtc.local`, `smoke-t107@vtc.test`); T-201 admins `smoke-t201*-*@vtc.local` and the disabled source `smoke-t201-sim`.
 
 ## 7. Not yet verified
 
@@ -132,4 +143,4 @@ Suggestion: schedule one "hardening sweep" ticket before Core done (T-308) to cl
 ## 8. Next steps
 
 1. **Manual browser walkthrough (user):** test accounts per role are in `infra/compose/.env.test-users` (gitignored).
-2. **C3 live data:** T-201 → T-208, T-306, T-305, T-307, T-308. Core done = a demo on the development profile.
+2. **C3 live data:** T-206 (in progress) → T-207 → T-208 → T-306 → T-305 → T-307 → T-308. Core done = a demo on the development profile. (T-204/T-205 are Enterprise track.)
