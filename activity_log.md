@@ -2,7 +2,7 @@
 
 Snapshot of progress, decisions and open items. Plan: [SPEC.md](SPEC.md). Tickets and execution order: [docs/tickets/README.md](docs/tickets/README.md).
 
-_Last updated: 2026-12-05, after T-203 (`3ec7010`) on branch `develop`, pushed to `origin` (github.com/BzBar/VesselTrackingDemo). Phases C0, C1 and C2 complete; C3 in progress (T-206 next)._
+_Last updated: 2026-12-05, after T-208 (`922ce34`) on branch `develop`, pushed to `origin` (github.com/BzBar/VesselTrackingDemo). Phases C0, C1 and C2 complete; C3 in progress (T-306 next)._
 
 ## 1. Status at a glance
 
@@ -11,13 +11,13 @@ _Last updated: 2026-12-05, after T-203 (`3ec7010`) on branch `develop`, pushed t
 | Core | C0 Foundation | T-001 – T-007 | ✅ Done |
 | Core | C1 Backend core | T-101 – T-110 | ✅ Done (10/10) |
 | Core | C2 Map/UI | T-301 – T-304 | ✅ Done (4/4) |
-| Core | C3 Live data | T-201 – T-208, T-305 – T-308 | 🔄 In progress (3/10: T-201, T-202, T-203) |
+| Core | C3 Live data | T-201 – T-208, T-305 – T-308 | 🔄 In progress (6/10: T-201, T-202, T-203, T-206, T-207, T-208) |
 | Enterprise | E1 – E3 | T-401 – T-408 | Not started (blocked on open questions Q1–Q7) |
 
 Quality gate at the last commit: `make lint typecheck test` is green.
-- pytest: 728 passed (including testcontainers PostGIS and Redis integration tests)
+- pytest: 852 passed, 2 deselected (`load` marker; run with `make test-load`), including testcontainers PostGIS and Redis integration tests
 - Vitest: 251 passed
-- Coverage: `vtc_api` 90%, `vtc_domain` 99%, `vtc_worker` 94% (gate 80%)
+- Coverage: `vtc_api` 91%, `vtc_domain` 99%, `vtc_worker` 94% (gate 80%)
 - mypy --strict, ruff, ESLint, Prettier and tsc are clean
 
 ## 2. Completed tickets
@@ -48,6 +48,9 @@ Quality gate at the last commit: `make lint typecheck test` is green.
 | T-201 Worker framework | `6ded78f` | Supervised adapter per source (backoff 1→60 s, crash isolation); reconcile on start / `config.changed` / every 30 s; drop-oldest queue; health → `data_sources` + `source.status`; daily alert purge (Redis single-run guard); graceful SIGTERM | PASS |
 | T-202 Simulator adapter | `f821cc2` | Seed fleet (parity with web sim within 1e-6) or 2,000 synthetic tracks at 1 Hz (~5–18 ms/tick); `FEATURE_SIMULATOR` only; worker gets a minimal env (no session/OIDC/ArcGIS secrets) | PASS |
 | T-203 Free feeds | `3ec7010` | OpenSky + adsb.lol via `safe_fetch`; poll floors (API 422 + worker); Retry-After; off by default; auto-off persisted in Redis and audited; lowest fusion tier; attribution in UI; stronger error redaction. Live smoke: 90 + 29 tracks | PASS after 1 fix |
+| T-206 Fusion | `f25a8e9` | One live track per asset: tier (own > commercial > free > sim) then priority, 60 s hold-down, out-of-order/future/invalid drops; one Lua call per tick (hash, geo, trail, TTLs); `tracks.delta`; assets snapshot + warm start. 2k tracks p95 ≈ 110–150 ms | PASS after 1 fix + 1 extra (user-approved) |
+| T-207 Live tracks API | `82c51a9` | `/api/v1/ws` (Origin + session + `map:view` before accept; rate/size/slow-consumer limits), one Redis subscriber per process, bbox snapshot + ≤ 1 delta/s; `GET /tracks`, `/tracks/{id}`; nginx WS location | PASS |
+| T-208 Geofence alerts | `922ce34` | Worker evaluates geofences every 1 s (parity with T-003 fixtures); alerts once (open-dedupe for entry/exit/breach, one per stay for loiter/speed); `alert.new` over WS; alerts list/ack/resolve API (Dispatcher+, audited); migration 0005; T-207 follow-ups | PASS after 1 fix + 1 extra (user-approved) |
 
 ## 3. Decisions made (by the user)
 
@@ -61,6 +64,8 @@ Quality gate at the last commit: `make lint typecheck test` is green.
 | 6 | Docker runtime: Rancher Desktop (free for commercial use), not OrbStack or Docker Desktop | dev machine |
 | 7 | Audit log: **nobody can delete or edit audit rows, not even System Admin**. Rows hold `user_id` only. PDPA erasure pseudonymises the `users` row. IPs are truncated | T-105 Decisions |
 | 8 | Alerts: resolved alerts are purged after 1 year. Open and acknowledged alerts are kept until resolved | T-102, T-105; daily job in T-201 |
+| 9 | Model choice: sub-agents run on Opus to speed up the work (overrides the Sonnet default) | this session |
+| 10 | Loiter/speed alerts: one alert per stay in the zone (ack silences the rest of the stay); entry/exit and breach alerts re-alert after an ack | T-208 Notes |
 
 ## 4. Follow-ups carried into later tickets
 
@@ -68,7 +73,7 @@ Quality gate at the last commit: `make lint typecheck test` is green.
 |---|---|---|
 | T-102 audit | Schedule `purge_expired_alerts()` daily | Done in T-201 |
 | T-103 audit | CSRF deny-by-default; roles read from DB | Done in T-104 |
-| T-104 audit | WebSocket handshake: session auth + Origin allowlist; WebSocket version of `current_user` | T-207 |
+| T-104 audit | WebSocket handshake: session auth + Origin allowlist; WebSocket version of `current_user` | Done in T-207 |
 | T-106 audit | Optional `ca_bundle` setting so the internal ArcGIS CA can be verified | Done in T-108 |
 | T-108 | ArcGIS token header vs `?token=`, strict service-name pattern: verify against the real internal server | T-407 |
 | T-108 | Permission for writing `data_sources.endpoint_url` | Done in T-109 (`data_sources:manage`) |
@@ -77,7 +82,9 @@ Quality gate at the last commit: `make lint typecheck test` is green.
 | T-110 | Demo AIS feed is a dev-only stand-in at `/api/v1/feeds/demo-ais` | Worker simulator done in T-202; endpoint removed in T-306 |
 | T-201 audit | Worker gets a minimal env; `stop_grace_period: 15s` | Done in T-202 |
 | T-201/T-203 audit | Error redaction: decrypted secret value + remaining edge cases (escaped quotes, double encoding, JSON arrays, `auth=`/`pwd=`) | T-205 |
-| T-202 audit | Bound the worker queue by total tracks, not batches | T-206 |
+| T-202 audit | Bound the worker queue by total tracks, not batches | Done in T-206 |
+| T-207 audit | Overflow-safe parsing, pubsub resync, non-refreshing WS revalidation, per-session socket cap | Done in T-208 |
+| T-208 audit | Publish `alert.updated` after ack/resolve and apply it in the web | T-306 |
 | T-203 | Local `infra/compose/.env` `EGRESS_ALLOWLIST` overrides the dev default; it must list `opensky-network.org,api.adsb.lol` (added on the dev machine) | env setup |
 | T-107 | Web still calls legacy weather routes until the authenticated web client exists | Done in T-110 |
 
@@ -114,6 +121,9 @@ Each ticket file has the full list under "Open audit findings". The main themes:
   - Heartbeat is liveness only; healthcheck path hardcoded (T-201).
   - Health report race between "ok" and "error" (T-201).
   - `auto_off_minutes` has no upper bound; no per-provider quota guard (adsb.lol 500/day); adsb_v2 normaliser keeps the Thailand box (T-203).
+  - Snapshot retry counts the whole bulk; stale reports re-accepted after expiry; hold-down not restored after restart; Lua not Redis-Cluster compatible (T-206).
+  - Perf smoke headroom on CI; no role-change-close test (T-207).
+  - Fixed 18 s alert cooldown (not per rule); by_type/by_group rules need asset metadata nobody fills yet; socket cap per process (T-208).
 
 Suggestion: schedule one "hardening sweep" ticket before Core done (T-308) to close these.
 
@@ -143,4 +153,4 @@ Suggestion: schedule one "hardening sweep" ticket before Core done (T-308) to cl
 ## 8. Next steps
 
 1. **Manual browser walkthrough (user):** test accounts per role are in `infra/compose/.env.test-users` (gitignored).
-2. **C3 live data:** T-206 (in progress) → T-207 → T-208 → T-306 → T-305 → T-307 → T-308. Core done = a demo on the development profile. (T-204/T-205 are Enterprise track.)
+2. **C3 live data:** T-306 (in progress) → T-305 → T-307 → T-308. Core done = a demo on the development profile. (T-204/T-205 are Enterprise track.)
