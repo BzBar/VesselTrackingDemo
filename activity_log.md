@@ -2,7 +2,7 @@
 
 Snapshot of progress, decisions and open items. Plan: [SPEC.md](SPEC.md). Tickets and execution order: [docs/tickets/README.md](docs/tickets/README.md).
 
-_Last updated: 2026-12-05, after T-308 (`afacc83`) on branch `develop`, pushed to `origin` (github.com/BzBar/VesselTrackingDemo). **Core track complete (C0–C3).** Enterprise track not started._
+_Last updated: 2026-12-05, after T-402 (`e32d678`) on branch `develop`, pushed to `origin` (github.com/BzBar/VesselTrackingDemo). **Core track complete (C0–C3).** Enterprise track in progress: T-204 and T-402 done; T-408/T-407 wait for on-prem infra, T-205/T-401/T-403 wait for user decisions._
 
 ## 1. Status at a glance
 
@@ -12,13 +12,15 @@ _Last updated: 2026-12-05, after T-308 (`afacc83`) on branch `develop`, pushed t
 | Core | C1 Backend core | T-101 – T-110 | ✅ Done (10/10) |
 | Core | C2 Map/UI | T-301 – T-304 | ✅ Done (4/4) |
 | Core | C3 Live data | T-201 – T-208, T-305 – T-308 | ✅ Done (10/10; T-204/T-205 moved to Enterprise) |
-| Enterprise | E1 – E3 | T-401 – T-408 | Not started (blocked on open questions Q1–Q7) |
+| Enterprise | E1 Environment | T-407, T-408 | Blocked: on-prem host, internal DNS/CA, VPN subnet, image registry |
+| Enterprise | E2 Integrations | T-204, T-205, T-401, T-403 | T-204 ✅; T-205 (provider + key), T-401 (Entra tenant), T-403 (channels) wait for the user |
+| Enterprise | E3 Go-live | T-402, T-404 – T-406 | T-402 ✅; T-404, T-405 next |
 
 Quality gate at the last commit: `make lint typecheck test` is green.
-- pytest: 855 passed, 2 deselected (`load` marker; run with `make test-load`), including testcontainers PostGIS and Redis integration tests
+- pytest: 887 passed, 2 deselected (`load` marker; run with `make test-load`), including testcontainers PostGIS and Redis integration tests
 - Vitest: 262 passed
 - E2E (`make e2e`, Playwright against the dev stack): 14/14 locally, 4 runs in a row; CI job added but not yet observed on GitHub
-- Coverage: `vtc_api` 92%, `vtc_domain` 99%, `vtc_worker` 94% (gate 80%)
+- Coverage: 92% overall; per-package gates met (`vtc_domain` ≥ 90%, `vtc_api` ≥ 70%, `vtc_worker` ≥ 80%)
 - mypy --strict, ruff, ESLint, Prettier and tsc are clean
 
 ## 2. Completed tickets
@@ -56,6 +58,8 @@ Quality gate at the last commit: `make lint typecheck test` is green.
 | T-305 Canvas tracks | `7d2a0a7` | Tracks and trails drawn on canvas (one draw per frame, grid hit-test); dev bench page; headless M2 29–38 → 60 fps (MD laptop not measured yet) | n/a (visual) |
 | T-307 i18n + a11y | `2c90b62` | Thai/English (i18next, typed keys, per-user `users.locale`, migration 0006); no-literal-string lint; dialog/dropdown keyboard, labels, focus, AA contrast; Playwright + axe | PASS |
 | T-308 E2E smoke | `afacc83` | 12 critical-path Playwright tests + CI `e2e` job against compose (masked generated secrets) | PASS |
+| T-204 Receiver adapters | `c124c18` | `ais_nmea` (TCP/UDP: checksum, multipart, pyais types 1/2/3/5/18/19/24, MMSI check) and `adsb_sbs` (SBS-1 TCP, merge per ICAO24); hosts vetted by new `safe_fetch.vet_internal` against `INTERNAL_ALLOWLIST`, connect to the vetted IP; internal reconnect with backoff; bounded buffers; rate stats. Golden + TCP replay tests | PASS after 1 fix |
+| T-402 Observability | `e32d678` | Prometheus `/metrics` (api, 404 through proxy; worker :9464); ingest/fusion lag/WS/geofence/upstream-error metrics; opt-in OTel tracing (query stripped, no propagation); `make up-obs` profile: OTel collector, Prometheus + alert rules (promtool tests), Grafana dashboard, Loki, Tempo, Alloy. Verified live, incl. `SourceStopped` alert | PASS after 1 fix |
 
 ## 3. Decisions made (by the user)
 
@@ -135,6 +139,9 @@ Each ticket file has the full list under "Open audit findings". The main themes:
   - Lint rule gaps for `.ts` popup builders; preferences PATCH not rate-limited; server error texts English-only (T-307).
   - E2E global setup should refuse non-simulator targets; teardown per-step try/catch; failure artifacts hold throwaway credentials; retry-safe zone names (T-308).
 
+- **Receivers (T-204):** SBS track/speed range checks; UDP trusts sender IP only (spoofable on LAN); silent flusher death; disconnect shows only as stale `last_ok_at`; AIS ship type/dims dropped (no domain fields); no compose UDP port mapping.
+- **Observability (T-402):** Loki has no retention; compose comment on trusted fastapi peers; Alloy Docker socket (root-equivalent); worker metrics bind 0.0.0.0; postgres exporter lacks `pg_monitor`; Redis span volume (no sampling).
+
 Suggestion: schedule one "hardening sweep" ticket before Core done (T-308) to close these.
 
 ## 6. Environment notes
@@ -161,6 +168,8 @@ Suggestion: schedule one "hardening sweep" ticket before Core done (T-308) to cl
 - **Visual check of the UI:** the browser view (`make dev`, then http://localhost:5173) has not been checked.
 - **Enterprise overlay:** the enterprise compose overlay has not been run on a real host (T-408).
 - **Load:** no load test with 100 concurrent users yet (T-405).
+- **Receivers (T-204):** tested with recorded samples and a local replay server only; no real AIS/ADS-B receiver yet (SPEC §9.3 Q2).
+- **Tracing redaction (T-402 fix):** verified by test, not re-run live against the collector.
 - **CI e2e job:** never run on GitHub yet; < 10 min target unconfirmed.
 - **Canvas fps on the MD laptop:** row in `docs/perf/T-305-canvas.md` still empty.
 
@@ -168,4 +177,5 @@ Suggestion: schedule one "hardening sweep" ticket before Core done (T-308) to cl
 
 1. **User checks:** browser walkthrough per role (enable the simulator source first); check the GitHub Actions run (incl. the new `e2e` job); measure the canvas bench on the MD laptop.
 2. **Optional hardening sweep** before Enterprise: close the Low findings above (one ticket).
-3. **Enterprise track:** T-408 → T-407 → T-204 → T-205 → T-401 → T-403 → T-402 → T-404 → T-405 → T-406 — blocked on open questions Q1–Q3, Q5–Q7 (SPEC §9).
+3. **Enterprise track (remaining):** T-404 runbooks and T-405 load test can start now. Waiting on the user: T-408/T-407 (on-prem host, DNS/CA, VPN subnet, registry), T-205 (commercial provider + API key), T-401 (Entra ID tenant), T-403 (notification channels). T-406 security review last.
+4. **Try the observability stack:** `make up-obs`, Grafana on http://127.0.0.1:3000 (user `admin`), password in `infra/compose/.env`.
