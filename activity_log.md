@@ -2,7 +2,7 @@
 
 Snapshot of progress, decisions and open items. Plan: [SPEC.md](SPEC.md). Tickets and execution order: [docs/tickets/README.md](docs/tickets/README.md).
 
-_Last updated: 2026-12-05, after T-208 (`922ce34`) on branch `develop`, pushed to `origin` (github.com/BzBar/VesselTrackingDemo). Phases C0, C1 and C2 complete; C3 in progress (T-306 next)._
+_Last updated: 2026-12-05, after T-308 (`afacc83`) on branch `develop`, pushed to `origin` (github.com/BzBar/VesselTrackingDemo). **Core track complete (C0–C3).** Enterprise track not started._
 
 ## 1. Status at a glance
 
@@ -11,13 +11,14 @@ _Last updated: 2026-12-05, after T-208 (`922ce34`) on branch `develop`, pushed t
 | Core | C0 Foundation | T-001 – T-007 | ✅ Done |
 | Core | C1 Backend core | T-101 – T-110 | ✅ Done (10/10) |
 | Core | C2 Map/UI | T-301 – T-304 | ✅ Done (4/4) |
-| Core | C3 Live data | T-201 – T-208, T-305 – T-308 | 🔄 In progress (6/10: T-201, T-202, T-203, T-206, T-207, T-208) |
+| Core | C3 Live data | T-201 – T-208, T-305 – T-308 | ✅ Done (10/10; T-204/T-205 moved to Enterprise) |
 | Enterprise | E1 – E3 | T-401 – T-408 | Not started (blocked on open questions Q1–Q7) |
 
 Quality gate at the last commit: `make lint typecheck test` is green.
-- pytest: 852 passed, 2 deselected (`load` marker; run with `make test-load`), including testcontainers PostGIS and Redis integration tests
-- Vitest: 251 passed
-- Coverage: `vtc_api` 91%, `vtc_domain` 99%, `vtc_worker` 94% (gate 80%)
+- pytest: 855 passed, 2 deselected (`load` marker; run with `make test-load`), including testcontainers PostGIS and Redis integration tests
+- Vitest: 262 passed
+- E2E (`make e2e`, Playwright against the dev stack): 14/14 locally, 4 runs in a row; CI job added but not yet observed on GitHub
+- Coverage: `vtc_api` 92%, `vtc_domain` 99%, `vtc_worker` 94% (gate 80%)
 - mypy --strict, ruff, ESLint, Prettier and tsc are clean
 
 ## 2. Completed tickets
@@ -51,6 +52,10 @@ Quality gate at the last commit: `make lint typecheck test` is green.
 | T-206 Fusion | `f25a8e9` | One live track per asset: tier (own > commercial > free > sim) then priority, 60 s hold-down, out-of-order/future/invalid drops; one Lua call per tick (hash, geo, trail, TTLs); `tracks.delta`; assets snapshot + warm start. 2k tracks p95 ≈ 110–150 ms | PASS after 1 fix + 1 extra (user-approved) |
 | T-207 Live tracks API | `82c51a9` | `/api/v1/ws` (Origin + session + `map:view` before accept; rate/size/slow-consumer limits), one Redis subscriber per process, bbox snapshot + ≤ 1 delta/s; `GET /tracks`, `/tracks/{id}`; nginx WS location | PASS |
 | T-208 Geofence alerts | `922ce34` | Worker evaluates geofences every 1 s (parity with T-003 fixtures); alerts once (open-dedupe for entry/exit/breach, one per stay for loiter/speed); `alert.new` over WS; alerts list/ack/resolve API (Dispatcher+, audited); migration 0005; T-207 follow-ups | PASS after 1 fix + 1 extra (user-approved) |
+| T-306 Web live data | `1b1494d` | WS client (bbox subscribe, reconnect, sign-out on 4401); alerts from API + live `alert.new`/`alert.updated`; stale/source badges; client simulation, client geofence engine and demo-ais removed | PASS after 1 fix |
+| T-305 Canvas tracks | `7d2a0a7` | Tracks and trails drawn on canvas (one draw per frame, grid hit-test); dev bench page; headless M2 29–38 → 60 fps (MD laptop not measured yet) | n/a (visual) |
+| T-307 i18n + a11y | `2c90b62` | Thai/English (i18next, typed keys, per-user `users.locale`, migration 0006); no-literal-string lint; dialog/dropdown keyboard, labels, focus, AA contrast; Playwright + axe | PASS |
+| T-308 E2E smoke | `afacc83` | 12 critical-path Playwright tests + CI `e2e` job against compose (masked generated secrets) | PASS |
 
 ## 3. Decisions made (by the user)
 
@@ -84,7 +89,8 @@ Quality gate at the last commit: `make lint typecheck test` is green.
 | T-201/T-203 audit | Error redaction: decrypted secret value + remaining edge cases (escaped quotes, double encoding, JSON arrays, `auth=`/`pwd=`) | T-205 |
 | T-202 audit | Bound the worker queue by total tracks, not batches | Done in T-206 |
 | T-207 audit | Overflow-safe parsing, pubsub resync, non-refreshing WS revalidation, per-session socket cap | Done in T-208 |
-| T-208 audit | Publish `alert.updated` after ack/resolve and apply it in the web | T-306 |
+| T-208 audit | Publish `alert.updated` after ack/resolve and apply it in the web | Done in T-306 |
+| T-307 audit | E2E `ignoreHTTPSErrors` only for localhost | Done in T-308 |
 | T-203 | Local `infra/compose/.env` `EGRESS_ALLOWLIST` overrides the dev default; it must list `opensky-network.org,api.adsb.lol` (added on the dev machine) | env setup |
 | T-107 | Web still calls legacy weather routes until the authenticated web client exists | Done in T-110 |
 
@@ -124,6 +130,10 @@ Each ticket file has the full list under "Open audit findings". The main themes:
   - Snapshot retry counts the whole bulk; stale reports re-accepted after expiry; hold-down not restored after restart; Lua not Redis-Cluster compatible (T-206).
   - Perf smoke headroom on CI; no role-change-close test (T-207).
   - Fixed 18 s alert cooldown (not per rule); by_type/by_group rules need asset metadata nobody fills yet; socket cap per process (T-208).
+- **Web and E2E (T-305–T-308):**
+  - Antimeridian bbox clamp; fleet-group filter/colours empty for live tracks (T-306).
+  - Lint rule gaps for `.ts` popup builders; preferences PATCH not rate-limited; server error texts English-only (T-307).
+  - E2E global setup should refuse non-simulator targets; teardown per-step try/catch; failure artifacts hold throwaway credentials; retry-safe zone names (T-308).
 
 Suggestion: schedule one "hardening sweep" ticket before Core done (T-308) to close these.
 
@@ -141,7 +151,9 @@ Suggestion: schedule one "hardening sweep" ticket before Core done (T-308) to cl
 - **First admin:** `docker compose -f infra/compose/compose.yml -f infra/compose/compose.dev.yml --env-file infra/compose/.env exec fastapi vtc-admin create-admin --email you@example.com`. The password is read from the prompt.
 - **Test accounts (one per role):** `infra/compose/.env.test-users` (gitignored, chmod 600): `admin@`, `viewer@`, `dispatcher@`, `gis-admin@vtc.test`.
 - **Legacy server:** removed in T-110; `make dev` runs uvicorn (reload) + Vite.
-- **Dev DB leftovers:** smoke-test users from T-103 to T-107 (`smoke-*@vtc.local`, `smoke-t107@vtc.test`); T-201 admins `smoke-t201*-*@vtc.local` and the disabled source `smoke-t201-sim`.
+- **Dev DB leftovers:** smoke-test users from T-103 to T-107 (`smoke-*@vtc.local`, `smoke-t107@vtc.test`); T-201 admins `smoke-t201*-*@vtc.local` and the disabled source `smoke-t201-sim`; 14 smoke `assets` rows (T-206); 24 erased e2e users, ~83 resolved alerts and disabled admin `e2e-admin-a1e644@vtc.test` (T-308). A clean dev DB needs a volume reset (`down -v`).
+- **E2E:** `make e2e` against the running dev stack; credentials from env (`E2E_*`), see README. Playwright Chromium in `~/Library/Caches/ms-playwright`.
+- **Free feeds:** local `infra/compose/.env` `EGRESS_ALLOWLIST` must include `opensky-network.org,api.adsb.lol`.
 
 ## 7. Not yet verified
 
@@ -149,8 +161,11 @@ Suggestion: schedule one "hardening sweep" ticket before Core done (T-308) to cl
 - **Visual check of the UI:** the browser view (`make dev`, then http://localhost:5173) has not been checked.
 - **Enterprise overlay:** the enterprise compose overlay has not been run on a real host (T-408).
 - **Load:** no load test with 100 concurrent users yet (T-405).
+- **CI e2e job:** never run on GitHub yet; < 10 min target unconfirmed.
+- **Canvas fps on the MD laptop:** row in `docs/perf/T-305-canvas.md` still empty.
 
 ## 8. Next steps
 
-1. **Manual browser walkthrough (user):** test accounts per role are in `infra/compose/.env.test-users` (gitignored).
-2. **C3 live data:** T-306 (in progress) → T-305 → T-307 → T-308. Core done = a demo on the development profile. (T-204/T-205 are Enterprise track.)
+1. **User checks:** browser walkthrough per role (enable the simulator source first); check the GitHub Actions run (incl. the new `e2e` job); measure the canvas bench on the MD laptop.
+2. **Optional hardening sweep** before Enterprise: close the Low findings above (one ticket).
+3. **Enterprise track:** T-408 → T-407 → T-204 → T-205 → T-401 → T-403 → T-402 → T-404 → T-405 → T-406 — blocked on open questions Q1–Q3, Q5–Q7 (SPEC §9).
