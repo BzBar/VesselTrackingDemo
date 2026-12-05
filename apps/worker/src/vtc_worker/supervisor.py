@@ -12,6 +12,7 @@ from urllib.parse import unquote
 import structlog
 from vtc_api.net.safe_fetch import EgressSettings
 
+from vtc_worker import metrics
 from vtc_worker.adapters import (
     AdapterContext,
     Deadlines,
@@ -102,6 +103,9 @@ class Supervisor:
                     s, AdapterContext(s, self._queue, self._egress, self._disable, self._deadlines)
                 )
                 run.task = asyncio.create_task(self._supervise(run), name=f"adapter:{s.alias}")
+                # Start is the baseline: a source that never delivers still ages into the alert.
+                metrics.LAST_OK.labels(s.alias, s.adapter_kind).set_to_current_time()
+                metrics.POLL_INTERVAL.labels(s.alias, s.adapter_kind).set(s.poll_interval_s or 0)
                 log.info("adapter_started", source=s.alias, kind=s.adapter_kind)
         for sid, run in self._runs.items():
             ok = run.ctx.last_ok_at
@@ -122,6 +126,7 @@ class Supervisor:
             if not done:
                 log.error("adapter_stop_timeout", source=run.source.alias)
         log.info("adapter_stopped", source=run.source.alias, kind=run.source.adapter_kind)
+        metrics.forget(run.source.alias, run.source.adapter_kind)
         await self._safe_report(sid, "stopped", None, None)
 
     async def _supervise(self, run: Run) -> None:
@@ -136,6 +141,7 @@ class Supervisor:
                     log.info(
                         "adapter_stopped", source=run.source.alias, kind=run.source.adapter_kind
                     )
+                    metrics.forget(run.source.alias, run.source.adapter_kind)
                     await self._safe_report(run.source.id, "stopped", None, None)
                     return
                 error = "adapter returned unexpectedly"
@@ -146,6 +152,7 @@ class Supervisor:
             # A run that delivered data resets the backoff.
             failures = 1 if run.ctx.last_ok_at != ok_before else failures + 1
             delay = min(self._cap, self._base * 2 ** (failures - 1)) * (0.5 + self._jitter() / 2)
+            metrics.ADAPTER_RESTARTS.labels(run.source.alias, run.source.adapter_kind).inc()
             log.warning("adapter_crashed", source=run.source.alias, error=error, restart_in=delay)
             run.reported_ok = run.ctx.last_ok_at  # sent with the error, so no later "ok" masks it
             await self._safe_report(run.source.id, "error", run.reported_ok, error)

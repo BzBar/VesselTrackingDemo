@@ -1,6 +1,7 @@
 # On-prem stack (SPEC §5.1, §5.8), base for every profile (SPEC §5.10). Never run alone: `make up`
 # merges compose.dev.yml, `make up-enterprise` merges compose.enterprise.yml (TLS certs come from there).
-# Only the proxy publishes a port; everything else stays on the internal compose network.
+# Only the proxy publishes a port; everything else stays on the internal compose network
+# (compose.observability.yml adds Grafana and Prometheus on host loopback).
 
 # Worker gets only what it uses: no session, OIDC, ArcGIS or secrets key (T-205 adds SECRETS_KEY).
 x-worker-env: &worker-env # SPEC §6.5
@@ -14,6 +15,8 @@ x-worker-env: &worker-env # SPEC §6.5
   CA_BUNDLE: ${CA_BUNDLE:-} # PEM path inside the container (internal CA for outbound TLS)
   FEATURE_SIMULATOR: ${FEATURE_SIMULATOR:-false}
   TRAIL_MINUTES: ${TRAIL_MINUTES:-30} # fusion trail length (NFR-6: <= 30)
+  # Traces on only when set (`make up-obs` sets http://otel-collector:4318). Worker metrics: :9464.
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
 
 x-app-env: &app-env # SPEC §6.5, fastapi: the worker env plus the API-only settings
   <<: *worker-env
@@ -26,7 +29,6 @@ x-app-env: &app-env # SPEC §6.5, fastapi: the worker env plus the API-only sett
   OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
   OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
   ARCGIS_TOKENS: ${ARCGIS_TOKENS:-} # JSON {"host": "token"}, sent only to that ArcGIS host
-  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
 
 services:
   # Nginx over Caddy: native per-CIDR allow/deny with a plain 403, and the same server as `web`

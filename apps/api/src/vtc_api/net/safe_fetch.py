@@ -28,10 +28,13 @@ from typing import Annotated
 
 import httpx
 import structlog
+from prometheus_client import Counter
 from pydantic import FilePath, field_validator
 from pydantic_settings import BaseSettings, NoDecode
 
 log = structlog.get_logger("vtc_api.net")
+# Per process (api and worker); bounded label: ErrorCode values only.
+UPSTREAM_ERRORS = Counter("vtc_upstream_errors", "safe_fetch failures by error code", ["code"])
 
 IPAddress = ipaddress.IPv4Address | ipaddress.IPv6Address
 Resolver = Callable[[str, int], Awaitable[list[str]]]
@@ -70,6 +73,7 @@ class SafeFetchError(Exception):
     def __init__(self, code: ErrorCode) -> None:
         super().__init__(code.value)
         self.code = code
+        UPSTREAM_ERRORS.labels(code.value).inc()  # every failure path raises exactly one
 
 
 @dataclass(frozen=True)

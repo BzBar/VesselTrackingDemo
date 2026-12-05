@@ -39,6 +39,7 @@ from typing import Annotated, Any, Literal, get_args
 
 import structlog
 from fastapi import APIRouter, Depends, Path, Query, Request, WebSocket, WebSocketException
+from prometheus_client import Gauge
 from pydantic import (
     AfterValidator,
     BaseModel,
@@ -67,6 +68,7 @@ router = APIRouter(prefix="/tracks", tags=["tracks"])
 ws_router = APIRouter()
 Viewer = Annotated[CurrentUser, Depends(require(Permission.MAP_VIEW))]
 GUARD = require_ws(Permission.MAP_VIEW)
+WS_CLIENTS = Gauge("vtc_ws_clients", "Open live-track WebSockets in this process")
 
 GEO, DELTA_CHANNEL = "tracks:geo", "tracks.delta"
 # vtc_worker.fusion.track_key: `domain:identifier`, identifier in [0-9a-z~._-]{1,64}
@@ -456,6 +458,7 @@ async def live(websocket: WebSocket, user: Annotated[CurrentUser, Depends(GUARD)
         raise WebSocketException(1008, "Too many sockets for this session")
     conn = Conn(websocket, websocket.app.state.redis, user)
     hub.conns.add(conn)
+    WS_CLIENTS.inc()
     tasks: list[asyncio.Task[None]] = []
     try:
         await websocket.accept()
@@ -464,6 +467,7 @@ async def live(websocket: WebSocket, user: Annotated[CurrentUser, Depends(GUARD)
         done, _pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
     finally:
         hub.conns.discard(conn)
+        WS_CLIENTS.dec()
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)

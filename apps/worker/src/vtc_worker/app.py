@@ -17,6 +17,7 @@ from vtc_api.db.maintenance import purge_expired_alerts
 from vtc_api.db.models import AuditLog, DataSource
 from vtc_api.net.safe_fetch import EgressSettings
 
+from vtc_worker import metrics
 from vtc_worker.adapters import (
     FUSION_TIER,
     REGISTRY,
@@ -273,6 +274,8 @@ class Worker:
                 self.geofences.feed(fused)  # T-208: evaluated by geofences.run()
                 done = time.monotonic()
                 self.lags.extend(done - at for at in stamps)
+                for at in stamps:
+                    metrics.FUSION_LAG.observe(done - at)
             except Exception:
                 log.exception("fusion_write_failed")  # this tick's positions are lost, not state
             finally:

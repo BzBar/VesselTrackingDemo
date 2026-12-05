@@ -24,6 +24,8 @@ class WorkerSettings(BaseSettings):
     fusion_stale_after_s: float = Field(default=180, gt=0)  # free feeds poll every 60 s
     fusion_expire_after_s: float = Field(default=900, gt=0)  # then out of Redis
     fusion_snapshot_interval_s: float = Field(default=15, gt=0)  # assets.last_* write
+    # Prometheus scrape port (T-402), internal network only: no published port. 0 = off.
+    worker_metrics_port: int = Field(default=9464, ge=0, le=65535)
     worker_heartbeat_file: Path = Path("/tmp/vtc-worker.heartbeat")  # compose healthcheck reads it
 
     @field_validator("database_url")

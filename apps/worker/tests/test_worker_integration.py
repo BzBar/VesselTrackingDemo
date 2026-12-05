@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from prometheus_client import REGISTRY
 from pydantic import SecretStr
 from redis.asyncio import Redis
 from sqlalchemy import make_url, text
@@ -24,8 +25,13 @@ from vtc_worker.app import Worker
 from vtc_worker.settings import WorkerSettings
 
 pytestmark = pytest.mark.integration
+
 IMAGE = "postgis/postgis:16-3.5"  # same as infra/compose/compose.yml
 APP_PASSWORD = "worker-app-role-pw"
+
+
+def sample(name: str) -> float:
+    return REGISTRY.get_sample_value(name) or 0.0
 
 
 @pytest.fixture(scope="module")
@@ -641,6 +647,10 @@ async def test_running_worker_reloads_rules_on_config_changed_and_opens_alert(
     pubsub = redis.pubsub()
     await pubsub.subscribe("alerts.new")
     worker = make_worker({"simulator": Crossing})
+    lag_n, eval_n = (
+        sample("vtc_fusion_lag_seconds_count"),
+        sample("vtc_geofence_eval_seconds_count"),
+    )
     stop = asyncio.Event()
     running = asyncio.create_task(worker.run(stop))
     try:
@@ -662,6 +672,9 @@ async def test_running_worker_reloads_rules_on_config_changed_and_opens_alert(
             seen = await pubsub.get_message(timeout=2)
             assert seen is not None
         assert json.loads(seen["data"])["geofence_id"] == fence
+        # T-402 dashboards: fusion lag and geofence latency are observed while running.
+        assert sample("vtc_fusion_lag_seconds_count") > lag_n
+        assert sample("vtc_geofence_eval_seconds_count") > eval_n
     finally:
         stop.set()
         await asyncio.wait_for(running, 15)

@@ -1,0 +1,38 @@
+# promtool test rules alerts.test.yml (run by infra/tests/test_observability.py via Docker).
+rule_files:
+  - alerts.yml
+evaluation_interval: 1m
+tests:
+  # Simulator (streaming, interval 0) stops at minute 2: fires once 300 s + `for: 1m` passed.
+  - interval: 1m
+    input_series:
+      - series: 'vtc_source_last_ok_timestamp_seconds{job="worker",source="sim",kind="simulator"}'
+        values: '0 60 120 120 120 120 120 120 120 120 120'
+      - series: 'vtc_source_poll_interval_seconds{job="worker",source="sim",kind="simulator"}'
+        values: '0x10'
+      # Hourly poller, last ok at 0: not stopped within 3 polls.
+      - series: 'vtc_source_last_ok_timestamp_seconds{job="worker",source="slow",kind="opensky"}'
+        values: '0x10'
+      - series: 'vtc_source_poll_interval_seconds{job="worker",source="slow",kind="opensky"}'
+        values: '3600x10'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: SourceStopped
+      - eval_time: 9m
+        alertname: SourceStopped
+        exp_alerts:
+          - exp_labels: { severity: critical, job: worker, source: sim, kind: simulator }
+            exp_annotations:
+              summary: 'Source sim (simulator) has delivered nothing for 7m 0s'
+
+  - interval: 1m
+    input_series:
+      - series: 'up{job="worker",instance="worker:9464"}'
+        values: '1 1 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: ServiceDown
+        exp_alerts:
+          - exp_labels: { severity: critical, job: worker, instance: 'worker:9464' }
+            exp_annotations:
+              summary: 'worker cannot be scraped'

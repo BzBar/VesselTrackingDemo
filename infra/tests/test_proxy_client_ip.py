@@ -72,3 +72,11 @@ def test_non_v1_api_paths_are_404_not_web() -> None:
     for location in ("location = /api {", "location /api/ {"):
         block = conf.split(location, 1)[1].split("}", 1)[0]
         assert "return 404;" in block, location
+
+
+def test_metrics_is_never_proxied_to_fastapi() -> None:
+    conf = (COMPOSE / "proxy" / "default.conf").read_text()
+    fastapi = re.search(r"location ~ (\S+) \{", conf)
+    assert fastapi and not re.search(fastapi.group(1), "/metrics")
+    block = conf.split("location = /metrics {", 1)[1].split("}", 1)[0]
+    assert "return 404;" in block

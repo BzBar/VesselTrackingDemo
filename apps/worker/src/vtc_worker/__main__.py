@@ -3,7 +3,9 @@
 import asyncio
 import signal
 
+from prometheus_client import start_http_server
 from vtc_api.app import configure_logging
+from vtc_api.telemetry import setup_tracing
 
 from vtc_worker.app import Worker
 from vtc_worker.settings import load_settings
@@ -15,7 +17,11 @@ async def serve() -> None:
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(sig, stop.set)
-    await Worker(settings, egress).run(stop)
+    if settings.worker_metrics_port:
+        start_http_server(settings.worker_metrics_port)
+    worker = Worker(settings, egress)
+    setup_tracing("vtc-worker", worker.engine)
+    await worker.run(stop)
 
 
 def main() -> None:

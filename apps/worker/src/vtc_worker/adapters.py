@@ -16,6 +16,8 @@ from pydantic import AfterValidator
 from vtc_api.net.safe_fetch import EgressSettings
 from vtc_domain.models import NormalizedTrack
 
+from vtc_worker import metrics
+
 log = structlog.get_logger("vtc_worker")
 Batch = list[NormalizedTrack]
 # Fusion (T-206) ranks sources by this tier first (SPEC §6.3: own receiver > commercial > free >
@@ -78,11 +80,13 @@ class TrackQueue(asyncio.Queue[Batch]):
     def offer(self, batch: Batch) -> bool:
         if len(batch) > self.max_tracks:
             self.rejected += 1
+            metrics.QUEUE_REJECTED.inc()
             return False
         while self.tracks + len(batch) > self.max_tracks:
             self.get_nowait()
             self.task_done()
             self.dropped += 1
+            metrics.QUEUE_DROPPED.inc()
         self.put_nowait(batch)
         return True
 
@@ -167,6 +171,9 @@ class AdapterContext:
                 max_tracks=self._queue.max_tracks,
             )  # fmt: skip
         self.last_ok_at = datetime.now(UTC)
+        labels = (self.source.alias, self.source.adapter_kind)
+        metrics.INGEST_TRACKS.labels(*labels).inc(len(batch))
+        metrics.LAST_OK.labels(*labels).set(self.last_ok_at.timestamp())
 
     async def deadline(self, name: str) -> float | None:
         return await self._deadlines.get(deadline_key(self.source.id, name))

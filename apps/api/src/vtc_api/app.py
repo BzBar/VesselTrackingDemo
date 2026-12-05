@@ -15,6 +15,7 @@ import structlog
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from prometheus_client import make_asgi_app
 from redis.asyncio import Redis
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
@@ -43,6 +44,7 @@ from vtc_api.audit import audit
 from vtc_api.net.safe_fetch import EgressSettings, safe_fetch
 from vtc_api.net.upstream import UpstreamError
 from vtc_api.settings import Settings
+from vtc_api.telemetry import setup_tracing
 
 Probe = Callable[[], Awaitable[None]]
 
@@ -171,6 +173,22 @@ class HardeningMiddleware:
                 status=status,
                 duration_ms=round((time.perf_counter() - start) * 1000, 1),
             )
+
+
+class MetricsMiddleware:
+    """GET /metrics for Prometheus (T-402). Outermost, so TrustedHost is skipped: the scraper
+    sends Host fastapi:8000. Internal only: the proxy returns 404 for /metrics (proxy/default.conf)
+    and fastapi publishes no port."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+        self.metrics = make_asgi_app()
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope["path"] == "/metrics":
+            await self.metrics(scope, receive, send)
+        else:
+            await self.app(scope, receive, send)
 
 
 class CsrfMiddleware:
@@ -345,4 +363,6 @@ def create_app(settings: Settings, probes: Mapping[str, Probe] | None = None) ->
     )
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
     app.add_middleware(HardeningMiddleware, hsts=settings.hsts)
+    app.add_middleware(MetricsMiddleware)
+    setup_tracing("vtc-api", engine, app)
     return app

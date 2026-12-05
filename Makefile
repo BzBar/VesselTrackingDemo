@@ -8,7 +8,7 @@ ifneq ($(wildcard $(RD_SOCK)),)
 TEST_ENV := DOCKER_HOST=unix://$(RD_SOCK) TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
 endif
 
-.PHONY: help setup dev dev-api build lint typecheck test test-load test-unit fmt fixtures certs up up-enterprise down logs ps \
+.PHONY: help setup dev dev-api build lint typecheck test test-load test-unit fmt fixtures certs up up-enterprise up-obs down logs ps \
 	db-migrate db-downgrade db-revision db-seed gen-client e2e
 
 help: ## List targets
@@ -86,7 +86,7 @@ fmt: ## Auto-fix lint and format Python and web files
 # STACK picks the overlay: dev (default) or enterprise, e.g. `make logs STACK=enterprise`.
 STACK ?= dev
 COMPOSE = docker compose -f infra/compose/compose.yml -f infra/compose/compose.$(STACK).yml \
-	--env-file infra/compose/.env
+	-f infra/compose/compose.observability.yml --env-file infra/compose/.env
 CERTS := infra/compose/certs
 OPENSSL ?= openssl
 
@@ -112,8 +112,17 @@ up-enterprise: ## Build and start base+enterprise stack (needs APP_PROFILE, TLS_
 	sh infra/compose/enterprise-preflight.sh infra/compose/.env
 	$(MAKE) up STACK=enterprise
 
-down: ## Stop the stack (named volumes are kept)
-	$(COMPOSE) down
+up-obs: ## make up plus the observability profile: Grafana http://127.0.0.1:3000 (README)
+	@test -f infra/compose/.env || { echo "Missing infra/compose/.env: cp infra/compose/.env.example infra/compose/.env"; exit 1; }
+	@# Grafana admin password: generate once if empty, like VTC_APP_DB_PASSWORD. Never printed.
+	@grep -q '^GRAFANA_ADMIN_PASSWORD=.' infra/compose/.env || { \
+		printf '\nGRAFANA_ADMIN_PASSWORD=%s\n' "$$(od -An -tx1 -N18 /dev/urandom | tr -d ' \n')" >> infra/compose/.env; \
+		echo "Generated GRAFANA_ADMIN_PASSWORD in infra/compose/.env"; }
+	COMPOSE_PROFILES=observability OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318 \
+		$(MAKE) $(if $(filter enterprise,$(STACK)),up-enterprise,up)
+
+down: ## Stop the stack incl. observability services (named volumes are kept)
+	$(COMPOSE) --profile observability down
 
 logs: ## Follow stack logs
 	$(COMPOSE) logs -f

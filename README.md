@@ -128,6 +128,27 @@ http://127.0.0.1:8025). `make up-enterprise` runs `compose.yml` + `compose.enter
 `TLS_CERT_DIR` from `.env`); add `STACK=enterprise` to `make ps|logs|down`. The web app reads its profile from
 `GET /api/v1/config/public` at boot. Branch and promotion flow: [docs/branching.md](docs/branching.md).
 
+### Observability (`make up-obs`)
+
+`make up-obs` is `make up` plus the `observability` compose profile (`compose.observability.yml`, configs in
+`infra/compose/observability/`): OpenTelemetry collector, Tempo (traces), Prometheus (metrics + alert rules),
+Loki + Alloy (every container's stdout), postgres/redis exporters and Grafana. Add `STACK=enterprise` for the
+enterprise stack; `make down` also stops these services.
+
+- Grafana: http://127.0.0.1:3000, user `admin`, password `GRAFANA_ADMIN_PASSWORD` from `infra/compose/.env`
+  (generated on the first `make up-obs`; Grafana refuses to start without one). Dashboard **VTC / VTC overview**:
+  firing alerts, ingest rate and last-ok age per source, fusion lag, geofence latency, WebSocket clients,
+  upstream errors, adapter restarts, queue drops, PostgreSQL, Redis, warning/error logs.
+- Prometheus: http://127.0.0.1:9090 (`/alerts`). Rules: `infra/compose/observability/alerts.yml`, unit-tested
+  with `promtool test rules` (`alerts.test.yml`). `SourceStopped` fires when an enabled source has delivered
+  nothing for max(5 min, 3 poll intervals); a disabled source never alerts. No paging integration.
+- Only Grafana and Prometheus publish ports, on host loopback. FastAPI serves `/metrics` on the internal network
+  (the proxy answers 404); the worker serves metrics on port 9464 (`WORKER_METRICS_PORT`, 0 = off).
+- Traces are on only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set (`make up-obs` sets the collector); tests and
+  `make dev` send nothing.
+- Alloy reads the Docker socket to tail container logs; that is root-equivalent, so run this profile on a
+  trusted host only.
+
 ### E2E smoke tests (Playwright)
 
 `make e2e` runs `e2e/` (critical paths per role, plus the axe scan) against a running stack, one test at

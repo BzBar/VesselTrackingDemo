@@ -55,6 +55,8 @@ from vtc_domain.models import (
 )
 from vtc_domain.spatial import EARTH_RADIUS_KM, KM_PER_NAUTICAL_MILE
 
+from vtc_worker import metrics
+
 log = structlog.get_logger("vtc_worker.geofencing")
 PRESENCE = "geofence:presence:"
 EVAL_INTERVAL_S = 1.0  # also runs after every fusion tick
@@ -239,7 +241,9 @@ class GeofenceEvaluator:
         """Evaluate, insert alerts, then save presence (skipped if the insert failed)."""
         started = time.monotonic()
         await self.tick(now)
-        self.durations.append(time.monotonic() - started)
+        elapsed = time.monotonic() - started
+        self.durations.append(elapsed)
+        metrics.GEOFENCE_EVAL.observe(elapsed)
         rows = await self.persist()  # raises while PostgreSQL is down: presence stays unsaved
         await self.save_presence(now)
         return rows

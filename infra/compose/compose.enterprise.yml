@@ -23,5 +23,4 @@ services:
   worker:
     environment: *enterprise-env
 
-  # Placeholder (T-402): Prometheus / Grafana / Loki services go here under `profiles: [observability]`,
-  # started with `docker compose ... --profile observability up`.
+  # Observability (T-402): compose.observability.yml, merged into every stack; `make up-obs STACK=enterprise`.

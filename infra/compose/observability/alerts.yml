@@ -1,0 +1,86 @@
+# Prometheus alert rules (T-402). Unit tests: alerts.test.yml (`promtool test rules`).
+groups:
+  - name: vtc
+    rules:
+      # An enabled source that has not delivered for max(5 min, 3 polls). Its series exists only
+      # while the adapter runs (start counts as the baseline), so disabled sources never fire.
+      - alert: SourceStopped
+        expr: >-
+          time() - vtc_source_last_ok_timestamp_seconds
+          > clamp_min(3 * vtc_source_poll_interval_seconds, 300)
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Source {{ $labels.source }} ({{ $labels.kind }}) has delivered nothing for {{ $value | humanizeDuration }}'
+
+      - alert: AdapterRestarting
+        expr: increase(vtc_adapter_restarts_total[15m]) > 3
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Adapter {{ $labels.source }} keeps crashing (see worker logs: adapter_crashed)'
+
+      - alert: ServiceDown
+        expr: up == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ $labels.job }} cannot be scraped'
+
+      # NFR target: fusion lag p95 < 300 ms.
+      - alert: FusionLagHigh
+        expr: histogram_quantile(0.95, sum by (le) (rate(vtc_fusion_lag_seconds_bucket[5m]))) > 0.3
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Fusion lag p95 is {{ $value | humanizeDuration }} (target < 300 ms)'
+
+      # Target: 2,000 tracks x 50 zones in under 1 s (p95).
+      - alert: GeofenceEvalSlow
+        expr: histogram_quantile(0.95, sum by (le) (rate(vtc_geofence_eval_seconds_bucket[5m]))) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Geofence evaluation p95 is {{ $value | humanizeDuration }} (target < 1 s)'
+
+      - alert: QueueDropping
+        expr: increase(vtc_queue_dropped_batches_total[5m]) + increase(vtc_queue_rejected_batches_total[5m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Ingest queue is dropping or rejecting batches: fusion cannot keep up'
+
+      - alert: UpstreamErrors
+        expr: sum by (job, code) (increase(vtc_upstream_errors_total[10m])) > 5
+        labels:
+          severity: warning
+        annotations:
+          summary: '{{ $labels.job }}: {{ $value }} upstream {{ $labels.code }} errors in 10 min'
+
+      - alert: WebSocketClientsGone
+        expr: vtc_ws_clients == 0 and vtc_ws_clients offset 15m > 0
+        for: 5m
+        labels:
+          severity: info
+        annotations:
+          summary: 'No live-map clients for 5 min (there were some 15 min ago)'
+
+      - alert: PostgresDown
+        expr: pg_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'PostgreSQL is unreachable from postgres-exporter'
+
+      - alert: RedisDown
+        expr: redis_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Redis is unreachable from redis-exporter'

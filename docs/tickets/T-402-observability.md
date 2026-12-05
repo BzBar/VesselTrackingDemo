@@ -5,7 +5,7 @@
 | Track | enterprise |
 | Phase | E3 Go-live readiness |
 | Size | M (≤ 1 day) |
-| Status | todo |
+| Status | done |
 | Depends on | [T-101](T-101-fastapi-skeleton.md) |
 | Blocks | None |
 | Agent | `coding-agent` |
@@ -30,8 +30,19 @@ See [SPEC.md](../../SPEC.md).
 - External paging integration
 
 ## Acceptance criteria
-- [ ] Dashboards populated from a running simulator stack
-- [ ] Stopping a source raises an alert
+- [x] Dashboards populated from a running simulator stack
+- [x] Stopping a source raises an alert
 
 ## Tests
 - Manual
+
+## Notes
+- Verified live with `make up-obs`: all scrape targets up; dashboard panels return data; Loki logs and Tempo traces from api and worker; proxy returns 404 for `/metrics`. Alert check used an unreachable receiver source (`SourceStopped`, `AdapterRestarting`, `UpstreamErrors` fired). A simulator that delivered and then stopped is covered only by the promtool unit test.
+- Audit fix (Medium): traced outbound calls drop the URL query from span attributes and send no trace headers to external feeds (no cross-process propagation). Verified by test, not live.
+
+## Open audit findings (Low, not fixed)
+- Loki runs on the image's default config with no retention → logs grow until the disk fills; mount a config with `retention_period` + compactor.
+- `compose.yml` comment says only the proxy reaches fastapi:8000; prometheus and otel-collector are now on `data` too → list the trusted peers.
+- Alloy mounts the Docker socket (root-equivalent; `:ro` doesn't limit the API) → optional docker-socket-proxy (containers/logs only).
+- Worker metrics server binds 0.0.0.0:9464; fine in compose (not published), exposed on the LAN when run on a host → `addr` setting or document.
+- Not verified: postgres/redis exporter probe endpoints; duplicate `GRAFANA_ADMIN_PASSWORD` line appended by `make up-obs`. Postgres exporter runs as `vtc_app` (no `pg_monitor` stats). Redis spans per fusion tick with no sampling → high trace volume, occasional export timeouts.
