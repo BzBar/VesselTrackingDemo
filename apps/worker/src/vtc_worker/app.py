@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import time
 import uuid
 from contextlib import suppress
 from datetime import UTC, date, datetime
@@ -15,8 +16,16 @@ from vtc_api.db.maintenance import purge_expired_alerts
 from vtc_api.db.models import AuditLog, DataSource
 from vtc_api.net.safe_fetch import EgressSettings
 
-from vtc_worker.adapters import REGISTRY, Source, TrackAdapter, TrackQueue, deadline_key
+from vtc_worker.adapters import (
+    FUSION_TIER,
+    REGISTRY,
+    Source,
+    TrackAdapter,
+    TrackQueue,
+    deadline_key,
+)
 from vtc_worker.free_feeds import FREE_FEEDS
+from vtc_worker.fusion import LOWEST, LiveStore, Rank, TrackMerger
 from vtc_worker.settings import WorkerSettings
 from vtc_worker.simulator import SimulatorAdapter
 from vtc_worker.supervisor import Supervisor
@@ -26,6 +35,7 @@ STATUS_CHANNEL = "source.status"
 LISTEN_RETRY_S = 5.0
 MAINTENANCE_CHECK_S = 3600.0  # hourly check; the Redis key makes it run once per UTC day
 SHUTDOWN_DRAIN_S = 5.0
+FUSION_TICK_S = 1.0  # stale sweep cadence when no batch arrives
 # Kept past the deadline so a worker that was down then still switches the source off; a source
 # disabled while no worker ran keeps a stale auto-off this long (bounded).
 DEADLINE_GRACE_S = 3600
@@ -69,7 +79,7 @@ class Worker:
         self.engine = create_async_engine(settings.database_url.get_secret_value())
         self.db = async_sessionmaker(self.engine, expire_on_commit=False)
         self.redis = Redis.from_url(settings.redis_url.get_secret_value(), decode_responses=True)
-        self.queue = TrackQueue(settings.worker_queue_batches)
+        self.queue = TrackQueue(settings.worker_queue_max_tracks)
         self.deadlines = RedisDeadlines(self.redis)
         self.supervisor = Supervisor(
             registry, self.queue, self.report, egress=egress, disable=self.disable_source,
@@ -77,13 +87,21 @@ class Worker:
         )  # fmt: skip
         self.wake = asyncio.Event()
         self.consumed = 0
+        self.ranks: dict[str, Rank] = {}  # NormalizedTrack.source_id -> fusion rank
+        self.merger = TrackMerger(settings.fusion_hold_down_s)
+        self.store = LiveStore(
+            self.redis, self.db, settings.trail_minutes, settings.fusion_stale_after_s,
+            settings.fusion_expire_after_s,
+        )  # fmt: skip
+        self.lags: list[float] = []  # seconds, enqueue -> Redis write, since the last log
 
     async def run(self, stop: asyncio.Event) -> None:
         """Until `stop` is set, then: stop adapters, drain the queue (bounded), close DB/Redis."""
         self.heartbeat.unlink(missing_ok=True)
-        fusion = asyncio.create_task(self.fusion_stub())
+        fusion = asyncio.create_task(self.fusion())
         loops = [
-            asyncio.create_task(c) for c in (self.reconcile_loop(), self.listen(), self.maintain())
+            asyncio.create_task(c)
+            for c in (self.reconcile_loop(), self.listen(), self.maintain(), self.snapshots())
         ]
         try:
             await stop.wait()
@@ -99,6 +117,10 @@ class Worker:
                 log.warning("queue_not_drained", batches=self.queue.qsize())
             fusion.cancel()
             await asyncio.gather(fusion, return_exceptions=True)
+            try:
+                await self.store.snapshot()  # the next start warm-starts from it
+            except Exception:
+                log.exception("snapshot_failed")
             await self.aclose()
             log.info("worker_stopped", consumed=self.consumed, dropped=self.queue.dropped)
 
@@ -130,13 +152,20 @@ class Worker:
             self.wake.clear()
             try:
                 sources = await self.load_sources()
+                self.ranks = {
+                    str(s.id): (FUSION_TIER.get(s.adapter_kind, LOWEST[0]), s.priority)
+                    for s in sources
+                }
                 gone = self.supervisor.running - {s.id for s in sources}
                 await self.supervisor.reconcile(sources)
                 for sid in gone:  # disabled or deleted: a re-enable starts a fresh auto-off
                     await self.deadlines.clear(deadline_key(sid, "off_at"))
+                lags, self.lags = sorted(self.lags), []
                 log.info(
                     "reconciled", running=len(self.supervisor.running), queued=self.queue.qsize(),
                     consumed=self.consumed, dropped=self.queue.dropped,
+                    rejected=self.queue.rejected, **self.merger.counts,
+                    lag_p50_ms=percentile_ms(lags, 0.5), lag_p95_ms=percentile_ms(lags, 0.95),
                 )  # fmt: skip
             except Exception:
                 log.exception("reconcile_failed")
@@ -204,12 +233,43 @@ class Worker:
         message = {"entity": "data_source", "id": str(source.id), "action": "updated"}
         await self.redis.publish(CHANNEL, json.dumps(message))  # same message as the API's
 
-    async def fusion_stub(self) -> None:
-        # shortcut: counts and discards batches, T-206 replaces this with fusion.
+    async def fusion(self) -> None:
+        """Warm start, then per tick: merge every queued batch, one Redis pipeline + delta."""
+        try:
+            restored = await self.store.warm_start(self.merger, time.time())
+            log.info("warm_started", tracks=len(self.merger.latest), restored=restored)
+        except Exception:
+            log.exception("warm_start_failed")
         while True:
-            batch = await self.queue.get()
-            self.consumed += len(batch)
-            self.queue.task_done()
+            stamps: list[float] = []
+            with suppress(TimeoutError):
+                batch = await asyncio.wait_for(self.queue.get(), FUSION_TICK_S)
+                while True:
+                    stamps.append(self.queue.enqueued_at)
+                    now = time.time()
+                    for t in batch:
+                        self.merger.merge(t, self.ranks.get(t.source_id, LOWEST), now)
+                    self.consumed += len(batch)
+                    if self.queue.empty():
+                        break
+                    batch = self.queue.get_nowait()
+            try:
+                await self.store.write(self.merger, time.time())
+                done = time.monotonic()
+                self.lags.extend(done - at for at in stamps)
+            except Exception:
+                log.exception("fusion_write_failed")  # this tick's positions are lost, not state
+            finally:
+                for _ in stamps:
+                    self.queue.task_done()
+
+    async def snapshots(self) -> None:
+        while True:
+            await asyncio.sleep(self.settings.fusion_snapshot_interval_s)
+            try:
+                await self.store.snapshot()
+            except Exception:
+                log.exception("snapshot_failed")
 
     async def purge_once(self, day: date) -> int | None:
         """Purge expired alerts (NFR-6) unless any worker already did it for `day`."""
@@ -235,3 +295,9 @@ class Worker:
             except Exception:
                 log.exception("maintenance_failed")
             await asyncio.sleep(MAINTENANCE_CHECK_S)
+
+
+def percentile_ms(ordered: list[float], q: float) -> float | None:
+    return (
+        round(ordered[min(len(ordered) - 1, int(q * len(ordered)))] * 1000, 1) if ordered else None
+    )

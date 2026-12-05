@@ -76,7 +76,7 @@ def test_invalid_config_is_rejected(config: dict[str, Any]) -> None:
         SimulatorConfig.model_validate(config)
 
 
-def ctx(config: dict[str, Any], queue_size: int = 100) -> tuple[AdapterContext, TrackQueue]:
+def ctx(config: dict[str, Any], queue_size: int = 1000) -> tuple[AdapterContext, TrackQueue]:
     queue = TrackQueue(queue_size)
     return AdapterContext(source("simulator", config=config), queue), queue
 

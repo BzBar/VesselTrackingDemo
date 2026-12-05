@@ -8,7 +8,7 @@ ifneq ($(wildcard $(RD_SOCK)),)
 TEST_ENV := DOCKER_HOST=unix://$(RD_SOCK) TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
 endif
 
-.PHONY: help setup dev dev-api build lint typecheck test test-unit fmt fixtures certs up up-enterprise down logs ps \
+.PHONY: help setup dev dev-api build lint typecheck test test-load test-unit fmt fixtures certs up up-enterprise down logs ps \
 	db-migrate db-downgrade db-revision db-seed gen-client
 
 help: ## List targets
@@ -48,6 +48,9 @@ test: ## pytest incl. Docker integration tests (coverage: vtc_domain >= 90%, vtc
 	uv run coverage report --include='*/vtc_api/*' --fail-under=70 --format=total
 	uv run coverage report --include='*/vtc_worker/*' --fail-under=80 --format=total
 	$(PNPM) --filter @vtc/web test
+
+test-load: ## Strict perf targets (T-206 fusion lag p95 < 300 ms) on the reference host; not in CI
+	$(TEST_ENV) uv run pytest -m load -s
 
 test-unit: ## pytest without integration tests (no Docker), then vitest
 	uv run pytest -m "not integration"

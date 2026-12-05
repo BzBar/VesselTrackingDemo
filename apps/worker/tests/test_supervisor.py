@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
+from structlog.testing import capture_logs
 from vtc_domain.models import NormalizedTrack
 from vtc_worker.adapters import AdapterContext, Source, TrackAdapter, TrackQueue
 from vtc_worker.supervisor import Supervisor
@@ -184,12 +185,28 @@ async def test_returning_adapter_is_restarted_as_a_failure() -> None:
     assert h.statuses[0][3] == "adapter returned unexpectedly"
 
 
-def test_full_queue_drops_the_oldest_batch_and_counts_it() -> None:
+def test_full_queue_drops_the_oldest_batches_until_the_tracks_fit() -> None:
+    q = TrackQueue(4)
+    for idents in (["1", "2"], ["3"], ["4"], ["5", "6"]):
+        assert q.offer([track(i) for i in idents])
+    assert q.tracks == 4 and q.dropped == 1  # ["1", "2"] dropped as a whole batch
+    assert [t.identifier for t in q.get_nowait()] == ["3"]
+    assert q.tracks == 3
+
+
+def test_batch_larger_than_the_whole_cap_is_rejected_and_keeps_the_queue() -> None:
     q = TrackQueue(2)
-    for ident in ("1", "2", "3"):
-        q.offer([track(ident)])
-    assert [q.get_nowait()[0].identifier for _ in range(2)] == ["2", "3"]
-    assert q.dropped == 1
+    q.offer([track("1")])
+    assert not q.offer([track(str(i)) for i in range(3)])
+    assert q.rejected == 1 and q.qsize() == 1 and q.tracks == 1
+
+
+def test_emit_logs_a_rejected_batch() -> None:
+    ctx = AdapterContext(source(), TrackQueue(1))
+    with capture_logs() as logs:
+        ctx.emit([track("1"), track("2")])
+    assert logs[0]["event"] == "batch_rejected" and logs[0]["tracks"] == 2
+    assert ctx.last_ok_at is not None
 
 
 @pytest.mark.parametrize(

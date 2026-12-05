@@ -36,7 +36,11 @@ files = ["apps/api", "apps/worker", "packages/vtc_domain"]
 testpaths = ["apps/api/tests", "apps/worker/tests", "packages/vtc_domain/tests", "infra/tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-markers = ["integration: needs Docker (testcontainers PostGIS); skip with -m 'not integration'"]
+addopts = "-m 'not load'"  # `make test-load` runs them; -m on the command line replaces this
+markers = [
+    "integration: needs Docker (testcontainers PostGIS); skip with -m 'not integration'",
+    "load: strict performance targets on the reference host (`make test-load`, not in CI)",
+]
 
 [[tool.mypy.overrides]]
 module = ["shapefile"]  # pyshp ships inline types but no py.typed (single module)

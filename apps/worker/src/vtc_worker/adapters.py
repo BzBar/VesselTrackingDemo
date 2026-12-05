@@ -2,20 +2,25 @@
 (T-203) and, only when FEATURE_SIMULATOR is on, the dev-only simulator (T-202)."""
 
 import asyncio
+import time
 import uuid
+from collections import deque
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Annotated, Any, Protocol
 
+import structlog
 from pydantic import AfterValidator
 from vtc_api.net.safe_fetch import EgressSettings
 from vtc_domain.models import NormalizedTrack
 
+log = structlog.get_logger("vtc_worker")
 Batch = list[NormalizedTrack]
 # Fusion (T-206) ranks sources by this tier first (SPEC §6.3: own receiver > commercial > free >
 # simulator), then by data_sources.priority (higher wins) within a tier. So free public feeds can
-# never outrank own or commercial sources, whatever priority an admin sets.
+# never outrank own or commercial sources, whatever priority an admin sets. Final order and the
+# hold-down / out-of-order rules: vtc_worker.fusion module docstring.
 FUSION_TIER = {
     "ais_nmea": 3, "adsb_sbs": 3,
     "commercial_ais": 2, "commercial_adsb": 2, "custom_json": 2,
@@ -50,21 +55,46 @@ class Source:
 
 
 class TrackQueue(asyncio.Queue[Batch]):
-    """Bounded hand-off to fusion (T-206). Full queue drops the OLDEST batch, never blocks.
+    """Hand-off to fusion (T-206), bounded by total tracks (a 2,000-track batch is ~2.7 MB).
+    Over the cap it drops the OLDEST whole batches, never blocks.
 
     Live positions: a newer report supersedes an older one, so stale batches are the cheapest
     loss. Blocking would stall every adapter behind one slow consumer, and stalled stream
     adapters (AIS/SBS sockets) would overflow and get disconnected upstream.
+    A single batch over the whole cap is rejected, not truncated: feeds emit in a stable order,
+    so truncation would hide the same tail tracks every tick without anyone noticing.
     """
 
-    dropped = 0
+    def __init__(self, max_tracks: int) -> None:
+        super().__init__()  # unbounded in batches: offer() enforces max_tracks
+        self.max_tracks = max_tracks
+        self.tracks = 0
+        self.dropped = 0  # batches dropped to make room
+        self.rejected = 0  # batches over the whole cap
+        self.enqueued_at = 0.0  # monotonic put time of the batch get() returned last (fusion lag)
+        self._stamps: deque[float] = deque()
 
-    def offer(self, batch: Batch) -> None:
-        if self.full():
+    def offer(self, batch: Batch) -> bool:
+        if len(batch) > self.max_tracks:
+            self.rejected += 1
+            return False
+        while self.tracks + len(batch) > self.max_tracks:
             self.get_nowait()
             self.task_done()
             self.dropped += 1
         self.put_nowait(batch)
+        return True
+
+    def _put(self, item: Batch) -> None:
+        self._stamps.append(time.monotonic())
+        self.tracks += len(item)
+        super()._put(item)
+
+    def _get(self) -> Batch:
+        item = super()._get()
+        self.tracks -= len(item)
+        self.enqueued_at = self._stamps.popleft()
+        return item
 
 
 Disable = Callable[[Source, str], Awaitable[None]]  # (source, reason), e.g. "auto_off"
@@ -130,8 +160,11 @@ class AdapterContext:
 
     def emit(self, batch: Batch) -> None:
         """Hand one poll's or tick's tracks to fusion. An empty batch still counts as healthy."""
-        if batch:
-            self._queue.offer(batch)
+        if batch and not self._queue.offer(batch):
+            log.warning(
+                "batch_rejected", source=self.source.alias, tracks=len(batch),
+                max_tracks=self._queue.max_tracks,
+            )  # fmt: skip
         self.last_ok_at = datetime.now(UTC)
 
     async def deadline(self, name: str) -> float | None:

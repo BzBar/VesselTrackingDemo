@@ -18,6 +18,7 @@ from test_supervisor import Streamer, track
 from testcontainers.community.postgres import PostgresContainer
 from testcontainers.community.redis import RedisContainer
 from vtc_api.db.__main__ import main as alembic_cli
+from vtc_domain.models import NormalizedTrack
 from vtc_worker.adapters import AdapterContext, TrackAdapter, deadline_key
 from vtc_worker.app import Worker
 from vtc_worker.settings import WorkerSettings
@@ -53,6 +54,7 @@ async def sql(owner_url: str) -> AsyncIterator[Callable[..., Any]]:
             result = await conn.execute(text(statement), params)
             return result.all() if result.returns_rows else None
 
+    await run("DELETE FROM assets")
     await run("DELETE FROM data_sources")
     await run("DELETE FROM alerts")
     yield run
@@ -285,3 +287,212 @@ async def test_disable_source_switches_off_audits_as_system_and_publishes(
         await ps.aclose()
         await redis.aclose()
         await worker.aclose()
+
+
+def report(sid: uuid.UUID | str, identifier: str, at: float, lat: float = 10.0) -> NormalizedTrack:
+    return NormalizedTrack(
+        source_id=str(sid), domain="helicopter", identifier=identifier,
+        ts=datetime.fromtimestamp(at, UTC), lat=lat, lon=100.5, speed_kts=90, callsign="HELI1",
+    )  # fmt: skip
+
+
+async def test_fusion_writes_latest_state_geo_trail_and_delta_then_stale_and_removed(
+    make_worker: Callable[..., Worker], redis_url: str
+) -> None:
+    redis = Redis.from_url(redis_url, decode_responses=True)
+    await redis.flushdb()
+    ps = redis.pubsub()
+    await ps.subscribe("tracks.delta")
+    worker = make_worker({})
+    now = time.time()
+    try:
+        worker.merger.merge(report("s", "8851AA", now - 1, lat=10.0), (1, 0), now)
+        worker.merger.merge(report("s", "8851aa", now, lat=10.1), (1, 0), now)  # same asset
+        assert await worker.store.write(worker.merger, now) == 1
+        h = await redis.hgetall("track:helicopter:8851aa")
+        assert (h["lat"], h["identifier"], h["stale"], h["heading_deg"]) == (
+            "10.1",
+            "8851aa",
+            "0",
+            "",
+        )
+        assert await redis.zcard("tracks:geo") == 1
+        assert (await redis.lrange("trail:helicopter:8851aa", 0, -1)) == [
+            f"{round(now * 1000)},10.10000,100.50000"
+        ]
+        msg = None
+        while msg is None or msg["type"] != "message":
+            msg = await ps.get_message(timeout=5)
+        delta = json.loads(msg["data"])
+        assert [u["id"] for u in delta["upserts"]] == ["helicopter:8851aa"]
+        assert delta["stale"] == delta["removed"] == []
+
+        await worker.store.write(worker.merger, now + 200)  # FUSION_STALE_AFTER_S = 180
+        assert await redis.hget("track:helicopter:8851aa", "stale") == "1"
+        await worker.store.write(worker.merger, now + 1000)  # FUSION_EXPIRE_AFTER_S = 900
+        assert await redis.zcard("tracks:geo") == 0
+        assert not await redis.exists("track:helicopter:8851aa", "trail:helicopter:8851aa")
+        deltas: list[dict[str, Any]] = []
+        while len(deltas) < 2:
+            m = await ps.get_message(timeout=5)
+            if m and m["type"] == "message":
+                deltas.append(json.loads(m["data"]))
+        assert [(d["stale"], d["removed"]) for d in deltas] == [
+            (["helicopter:8851aa"], []),
+            ([], ["helicopter:8851aa"]),
+        ]
+    finally:
+        await ps.aclose()
+        await redis.aclose()
+        await worker.aclose()
+
+
+async def test_one_track_outside_the_geo_range_never_leaves_partial_state(
+    make_worker: Callable[..., Worker], redis_url: str
+) -> None:
+    redis = Redis.from_url(redis_url, decode_responses=True)
+    await redis.flushdb()
+    worker = make_worker({})
+    now = time.time()
+    try:
+        for ident in ("a1", "a2", "a3"):
+            worker.merger.merge(report("s", ident, now), (1, 0), now)
+        # Bypass merge() (it drops these) to prove the Lua script alone is safe too.
+        bad = report("s", "bad", now).model_copy(update={"lat": 89.0})
+        worker.merger.accepted = {"helicopter:a1": worker.merger.accepted["helicopter:a1"],
+                                  "helicopter:bad": bad, **worker.merger.accepted}  # fmt: skip
+        worker.merger.latest["helicopter:bad"] = worker.merger.latest["helicopter:a1"]
+        await worker.store.write(worker.merger, now)
+        assert sorted(await redis.zrange("tracks:geo", 0, -1)) == [
+            "helicopter:a1",
+            "helicopter:a2",
+            "helicopter:a3",
+        ]
+        assert not await redis.exists("track:helicopter:bad", "trail:helicopter:bad")
+        for key in await redis.keys("*"):
+            assert key == "tracks:geo" or await redis.ttl(key) > 0, key
+        assert worker.merger.merge(report("s", "x", now, lat=89.0), (1, 0), now) is None
+    finally:
+        await redis.aclose()
+        await worker.aclose()
+
+
+async def test_nul_in_text_fields_does_not_break_the_snapshot(
+    sql: Callable[..., Any], make_worker: Callable[..., Worker]
+) -> None:
+    worker = make_worker({})
+    now = time.time()
+    try:
+        t = report("s", "nul1", now).model_copy(update={"callsign": "HS\x00X", "name": "A\x00"})
+        assert worker.merger.merge(t, (1, 0), now)
+        worker.store.dirty.update(worker.merger.take())
+        assert await worker.store.snapshot() == 1
+        rows = await sql("SELECT callsign, name FROM assets WHERE identifier = 'nul1'")
+        assert rows == [("HSX", "A")]
+    finally:
+        await worker.aclose()
+
+
+async def test_lone_surrogate_in_a_callsign_does_not_break_the_tick_or_snapshot(
+    sql: Callable[..., Any], make_worker: Callable[..., Worker], redis_url: str
+) -> None:
+    redis = Redis.from_url(redis_url, decode_responses=True)
+    await redis.flushdb()
+    worker = make_worker({})
+    now = time.time()
+    try:
+        bad = report("s", "sur1", now).model_copy(update={"callsign": json.loads('"\\ud800"')})
+        for t in (report("s", "ok1", now), bad, report("s", "ok2", now)):
+            assert worker.merger.merge(t, (1, 0), now)
+        await worker.store.write(worker.merger, now)
+        assert await redis.zcard("tracks:geo") == 3
+        assert await redis.hget("track:helicopter:sur1", "callsign") == ""
+        assert await worker.store.snapshot() == 3
+        rows = await sql("SELECT callsign FROM assets WHERE identifier = 'sur1'")
+        assert rows == [(None,)]
+    finally:
+        await redis.aclose()
+        await worker.aclose()
+
+
+async def test_assets_have_one_row_per_asset_across_sources_and_restart_restores(
+    sql: Callable[..., Any], make_worker: Callable[..., Worker], redis_url: str
+) -> None:
+    redis = Redis.from_url(redis_url, decode_responses=True)
+    await redis.flushdb()
+    osky, sim = await add_source(sql, "opensky"), await add_source(sql, "simulator")
+    a = make_worker({})
+    now = time.time()
+    try:
+        a.merger.merge(report(sim, "8851aa", now - 5, lat=9.0), (0, 0), now - 5)
+        await a.store.write(a.merger, now - 5)
+        assert await a.store.snapshot() == 1
+        a.merger.merge(report(osky, "8851AA", now, lat=11.0), (1, 0), now)
+        await a.store.write(a.merger, now)
+        assert await a.store.snapshot() == 1
+        rows = await sql(
+            "SELECT identifier, ST_Y(last_geom::geometry), last_source_id, callsign FROM assets"
+        )
+        assert rows == [("8851aa", 11.0, osky, "HELI1")]
+
+        b = make_worker({})  # restart with Redis intact: state seeded, nothing rewritten
+        assert await b.store.warm_start(b.merger, time.time()) == 0
+        assert set(b.merger.latest) == {"helicopter:8851aa"}
+        await b.aclose()
+        await redis.flushdb()  # Redis lost: the snapshot restores the latest position
+        c = make_worker({})
+        assert await c.store.warm_start(c.merger, time.time()) == 1
+        assert float(await redis.hget("track:helicopter:8851aa", "lat") or 0) == 11.0
+        assert await redis.zcard("tracks:geo") == 1
+        # An older report cannot overwrite the restored position.
+        assert c.merger.merge(report(osky, "8851aa", now - 5), (1, 0), time.time()) is None
+        await c.aclose()
+    finally:
+        await redis.aclose()
+        await a.aclose()
+
+
+async def load_lags(
+    sql: Callable[..., Any], make_worker: Callable[..., Worker], redis_url: str, ticks: int
+) -> tuple[float, float]:
+    """Simulator 2,000 tracks at 1 Hz for `ticks` s: fusion lag (enqueue -> Redis) p50, p95."""
+    redis = Redis.from_url(redis_url, decode_responses=True)
+    await redis.flushdb()
+    sid = await add_source(sql)
+    config = {"mode": "synthetic", "tracks": 2000, "seed": 7, "tick_hz": 1}
+    await sql(
+        "UPDATE data_sources SET enabled = true, config = CAST(:c AS jsonb) WHERE id = :id",
+        c=json.dumps(config), id=sid,
+    )  # fmt: skip
+    worker = make_worker(None, feature_simulator=True)
+    stop = asyncio.Event()
+    running = asyncio.create_task(worker.run(stop))
+    try:
+        await until(lambda: len(worker.lags) >= ticks, timeout=ticks + 30)
+        lags = sorted(worker.lags)
+        p50, p95 = lags[len(lags) // 2], lags[int(0.95 * len(lags))]
+        print(f"fusion lag over {len(lags)} ticks: p50={p50 * 1000:.0f} ms p95={p95 * 1000:.0f} ms")
+        assert await redis.zcard("tracks:geo") == 2000
+        assert worker.merger.counts["accepted"] >= 2000 * ticks
+    finally:
+        stop.set()
+        await asyncio.wait_for(running, 15)
+        await redis.aclose()
+    rows = await sql("SELECT count(*) FROM assets WHERE last_source_id = :id", id=sid)
+    assert rows[0][0] == 2000  # final snapshot on shutdown
+    return p50, p95
+
+
+async def test_2000_tracks_at_1hz_keep_up(
+    sql: Callable[..., Any], make_worker: Callable[..., Worker], redis_url: str
+) -> None:
+    _, p95 = await load_lags(sql, make_worker, redis_url, ticks=30)
+    assert p95 < 1.0  # loose: shared CI hosts and coverage tracing; `make test-load` is strict
+
+
+@pytest.mark.load
+async def test_load_2000_tracks_at_1hz_fusion_lag_p95_under_300ms(
+    sql: Callable[..., Any], make_worker: Callable[..., Worker], redis_url: str
+) -> None:
+    _, p95 = await load_lags(sql, make_worker, redis_url, ticks=60)
+    assert p95 < 0.3  # T-206 acceptance, on the reference host

@@ -25,6 +25,8 @@ def test_valid_env_loads() -> None:
         ("REDIS_URL", "http://u:pw-s3cret@redis", "REDIS_URL: Value error"),
         ("WORKER_RECONCILE_INTERVAL_S", "0", "WORKER_RECONCILE_INTERVAL_S:"),
         ("EGRESS_ALLOWLIST", "*", "EGRESS_ALLOWLIST:"),
+        ("TRAIL_MINUTES", "31", "TRAIL_MINUTES:"),  # NFR-6
+        ("FUSION_EXPIRE_AFTER_S", "60", "greater than FUSION_STALE_AFTER_S"),
     ],
 )
 def test_invalid_env_exits_naming_the_field_never_the_value(

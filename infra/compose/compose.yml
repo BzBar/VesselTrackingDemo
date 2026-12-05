@@ -13,6 +13,7 @@ x-worker-env: &worker-env # SPEC §6.5
   HTTPS_PROXY: ${HTTPS_PROXY:-}
   CA_BUNDLE: ${CA_BUNDLE:-} # PEM path inside the container (internal CA for outbound TLS)
   FEATURE_SIMULATOR: ${FEATURE_SIMULATOR:-false}
+  TRAIL_MINUTES: ${TRAIL_MINUTES:-30} # fusion trail length (NFR-6: <= 30)
 
 x-app-env: &app-env # SPEC §6.5, fastapi: the worker env plus the API-only settings
   <<: *worker-env
@@ -25,7 +26,6 @@ x-app-env: &app-env # SPEC §6.5, fastapi: the worker env plus the API-only sett
   OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
   OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
   ARCGIS_TOKENS: ${ARCGIS_TOKENS:-} # JSON {"host": "token"}, sent only to that ArcGIS host
-  TRAIL_MINUTES: ${TRAIL_MINUTES:-30}
   OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
 
 services:
