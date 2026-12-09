@@ -1,0 +1,107 @@
+# Observability (SPEC §5.9, NFR-11, T-402): merged into every stack by the Makefile, started only
+# with the `observability` profile (`make up-obs`). Nothing is published except Grafana and
+# Prometheus on host loopback. Alerts show in Grafana / Prometheus; paging is out of scope.
+# Configs: ./observability. Grafana's admin password comes from .env (`make up-obs` generates it).
+
+x-obs: &obs
+  profiles: [observability]
+  restart: unless-stopped
+
+services:
+  # Traces: fastapi + worker -> OTLP/HTTP -> collector -> Tempo. The collector sits on `data`
+  # because fastapi has no other network it could reach it on.
+  otel-collector:
+    <<: *obs
+    image: otel/opentelemetry-collector:0.131.0
+    command: ['--config=/etc/otelcol/config.yaml']
+    networks: [default, data]
+    volumes:
+      - ./observability/otel-collector.yaml:/etc/otelcol/config.yaml:ro
+
+  tempo:
+    <<: *obs
+    image: grafana/tempo:2.8.2
+    command: ['-config.file=/etc/tempo.yaml']
+    volumes:
+      - ./observability/tempo.yaml:/etc/tempo.yaml:ro
+      - tempodata:/var/tempo
+
+  # Scrapes fastapi:8000/metrics (hence `data`: fastapi's only non-proxy network), worker:9464 and
+  # the exporters. Prometheus is trusted infra: it never sends forwarded headers to fastapi.
+  prometheus:
+    <<: *obs
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+    networks: [default, data]
+    ports:
+      - '127.0.0.1:${PROMETHEUS_PORT:-9090}:9090'
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - promdata:/prometheus
+
+  loki:
+    <<: *obs
+    image: grafana/loki:3.5.3
+    command: ['-config.file=/etc/loki/local-config.yaml'] # image default: single node, filesystem
+    volumes:
+      - lokidata:/loki
+
+  # Ships every compose container's stdout (structlog JSON) to Loki, labelled by service.
+  # The Docker socket is root-equivalent: this profile is for a trusted ops host only.
+  alloy:
+    <<: *obs
+    image: grafana/alloy:v1.10.1
+    command: ['run', '--storage.path=/var/lib/alloy/data', '/etc/alloy/config.alloy']
+    volumes:
+      - ./observability/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+  grafana:
+    <<: *obs
+    image: grafana/grafana:12.1.1
+    # Fail closed: an empty password would make Grafana fall back to admin/admin. Not `:?` above,
+    # which would break every `make up` without the profile (compose interpolates all services).
+    entrypoint:
+      - sh
+      - -c
+      - '[ -n "$$GF_SECURITY_ADMIN_PASSWORD" ] || { echo "Set GRAFANA_ADMIN_PASSWORD in infra/compose/.env" >&2; exit 1; }; exec /run.sh'
+    ports:
+      - '127.0.0.1:${GRAFANA_PORT:-3000}:3000'
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-} # `make up-obs` generates it
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+      GF_AUTH_ANONYMOUS_ENABLED: 'false'
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_NEWS_NEWS_FEED_ENABLED: 'false'
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+
+  # Runtime role vtc_app: the statistics views need no extra grants (some collectors want
+  # pg_monitor and stay empty).
+  postgres-exporter:
+    <<: *obs
+    image: prometheuscommunity/postgres-exporter:v0.17.1
+    environment:
+      DATA_SOURCE_URI: postgres:5432/${POSTGRES_DB:-vtc}?sslmode=disable
+      DATA_SOURCE_USER: vtc_app
+      DATA_SOURCE_PASS: ${VTC_APP_DB_PASSWORD:?set VTC_APP_DB_PASSWORD in infra/compose/.env}
+
+  redis-exporter:
+    <<: *obs
+    image: oliver006/redis_exporter:v1.75.0
+    environment:
+      REDIS_ADDR: redis://redis:6379
+
+volumes:
+  tempodata:
+  promdata:
+  lokidata:
+  grafanadata:

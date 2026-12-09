@@ -1,0 +1,33 @@
+# Node
+node_modules/
+dist/
+build/
+coverage/
+*.log
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# Env and secrets
+.env*
+!.env.example
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+
+# Test reports
+test-results/
+playwright-report/
+coverage.xml
+.coverage
+
+# Dev TLS cert (make certs)
+infra/compose/certs/
+*.tsbuildinfo

@@ -1,0 +1,175 @@
+@import 'tailwindcss';
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'DM Sans Variable', 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Dark surfaces, deepest to highest. Light mode uses the slate scale. */
+  --color-dark-map: #060a13;
+  --color-dark-canvas: #0a0f1c;
+  --color-dark-inset: #0c1322;
+  --color-dark-panel: #101828;
+  --color-dark-raised: #1a2438;
+
+  /* One accent (ocean teal): light mode needs the darker steps for AA text on white. */
+  --color-sky-50: #ecfeff;
+  --color-sky-100: #cffafe;
+  --color-sky-400: #22d3ee;
+  --color-sky-500: #0891b2;
+  --color-sky-600: #0e7490;
+  --color-sky-700: #155e75;
+  --color-cyan-300: #67e8f9;
+  --color-cyan-400: #22d3ee;
+  --color-cyan-500: #06b6d4;
+  --color-cyan-600: #0891b2;
+  --color-cyan-950: #083344;
+
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --shadow-float: 0 1px 2px rgb(2 6 23 / 0.08), 0 8px 24px -6px rgb(2 6 23 / 0.22);
+  --ease-ui: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Glass: floating map chrome. Translucent surface, blur, hairline border, elevation. */
+@utility glass {
+  background: rgb(255 255 255 / 0.82);
+  border: 1px solid rgb(148 163 184 / 0.35);
+  box-shadow: var(--shadow-float);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+}
+.dark .glass {
+  background: rgb(16 24 40 / 0.78);
+  border-color: rgb(148 163 184 / 0.16);
+  box-shadow:
+    var(--shadow-float),
+    inset 0 1px 0 rgb(255 255 255 / 0.04);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    font-family: var(--font-sans);
+  }
+
+  /* Visible keyboard focus in both themes (WCAG 2.4.7); controls with their own ring keep it. */
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-sky-600);
+    outline-offset: 2px;
+  }
+  .dark :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline-color: var(--color-cyan-400);
+  }
+
+  button,
+  a,
+  input,
+  select,
+  summary {
+    transition-property: color, background-color, border-color, box-shadow, opacity;
+    transition-duration: 150ms;
+    transition-timing-function: var(--ease-ui);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Leaflet canvas and popup refinements aligned with dual theme */
+.leaflet-container {
+  font-family: var(--font-sans);
+  background: var(--color-slate-100);
+}
+
+.dark .leaflet-container {
+  background: var(--color-dark-map);
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: #ffffff;
+  color: var(--color-slate-900);
+  border: 1px solid var(--color-slate-200);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-float);
+}
+
+.dark .leaflet-popup-content-wrapper,
+.dark .leaflet-popup-tip {
+  background: var(--color-dark-panel);
+  color: var(--color-slate-100);
+  border: 1px solid var(--color-dark-raised);
+}
+
+.leaflet-popup-content {
+  margin: 10px 12px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* Custom thin scrollbars inside operations panels */
+.ops-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.ops-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.ops-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 3px;
+}
+
+.dark .ops-scroll::-webkit-scrollbar-thumb {
+  background: rgba(71, 85, 105, 0.6);
+}
+
+/* Hovering a canvas-drawn track (map/layers/tracks.ts); tool cursors set inline still win. */
+.leaflet-container.track-hover {
+  cursor: pointer;
+}
+
+/* Buoy markers (map/layers/weather.tsx): the label shows from zoom 8 (.buoy-labels) or on hover. */
+.buoy-icon {
+  overflow: visible;
+}
+.buoy-label {
+  display: none;
+  position: absolute;
+  left: 18px;
+  top: 6px;
+  white-space: nowrap;
+  font:
+    600 11px/14px system-ui,
+    sans-serif;
+  color: #9a3412;
+  paint-order: stroke;
+  -webkit-text-stroke: 3px #fff;
+  pointer-events: none;
+}
+.dark .buoy-label {
+  color: #fdba74;
+  -webkit-text-stroke-color: #090e1a;
+}
+.buoy-labels .buoy-label,
+.buoy-icon:hover .buoy-label {
+  display: block;
+}

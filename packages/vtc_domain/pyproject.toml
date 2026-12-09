@@ -1,0 +1,13 @@
+[project]
+name = "vtc-domain"
+version = "0.0.0"
+description = "Pure domain logic: models, spatial math, geofence engine, feed normalizers."
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic>=2.14.4",
+    "tzdata>=2025.2; sys_platform == 'win32'",  # zoneinfo has no tz database on Windows
+]
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"

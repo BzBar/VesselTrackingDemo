@@ -1,0 +1,28 @@
+[project]
+name = "vtc-worker"
+version = "0.0.0"
+description = "Asyncio ingest worker."
+requires-python = ">=3.12"
+dependencies = [
+    "prometheus-client>=0.26.0",
+    "pyais>=3.3.1",
+    "pydantic-settings>=2.16.4",
+    "redis>=8.2.0",
+    "shapely>=2.1",
+    "sqlalchemy[asyncio]>=2.1.9",
+    "structlog>=26.1.0",
+    "vtc-api",
+    "vtc-domain",
+]
+
+[project.scripts]
+vtc-worker = "vtc_worker.__main__:main"
+vtc-local = "vtc_worker.local:main"
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+vtc-api = { workspace = true }
+vtc-domain = { workspace = true }

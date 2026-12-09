@@ -1,0 +1,185 @@
+# On-prem stack (SPEC §5.1, §5.8), base for every profile (SPEC §5.10). Never run alone: `make up`
+# merges compose.dev.yml, `make up-enterprise` merges compose.enterprise.yml (TLS certs come from there).
+# Only the proxy publishes a port; everything else stays on the internal compose network
+# (compose.observability.yml adds Grafana and Prometheus on host loopback).
+
+# Worker gets only what it uses: no session, OIDC, ArcGIS or secrets key (T-205 adds SECRETS_KEY).
+x-worker-env: &worker-env # SPEC §6.5
+  APP_PROFILE: ${APP_PROFILE:-development}
+  # Runtime role (migration 0002): DML only, INSERT/SELECT on audit_log, no DDL. `make up` generates the password.
+  DATABASE_URL: postgresql+asyncpg://vtc_app:${VTC_APP_DB_PASSWORD:?set VTC_APP_DB_PASSWORD in infra/compose/.env}@postgres:5432/${POSTGRES_DB:-vtc}
+  REDIS_URL: redis://redis:6379/0
+  EGRESS_ALLOWLIST: ${EGRESS_ALLOWLIST:-}
+  INTERNAL_ALLOWLIST: ${INTERNAL_ALLOWLIST:-}
+  HTTPS_PROXY: ${HTTPS_PROXY:-}
+  CA_BUNDLE: ${CA_BUNDLE:-} # PEM path inside the container (internal CA for outbound TLS)
+  FEATURE_SIMULATOR: ${FEATURE_SIMULATOR:-false}
+  TRAIL_MINUTES: ${TRAIL_MINUTES:-30} # fusion trail length (NFR-6: <= 30)
+  # Traces on only when set (`make up-obs` sets http://otel-collector:4318). Worker metrics: :9464.
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+
+x-app-env: &app-env # SPEC §6.5, fastapi: the worker env plus the API-only settings
+  <<: *worker-env
+  SESSION_SECRET: ${SESSION_SECRET:-}
+  SECRETS_KEY: ${SECRETS_KEY:-}
+  ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://localhost:8443}
+  ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}
+  AUTH_PROVIDERS: ${AUTH_PROVIDERS:-local}
+  OIDC_ISSUER: ${OIDC_ISSUER:-}
+  OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+  OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+  ARCGIS_TOKENS: ${ARCGIS_TOKENS:-} # JSON {"host": "token"}, sent only to that ArcGIS host
+
+services:
+  # Nginx over Caddy: native per-CIDR allow/deny with a plain 403, and the same server as `web`
+  # (one config language); TLS comes from files we mount (dev self-signed now, internal CA later).
+  proxy:
+    image: nginxinc/nginx-unprivileged:1.27-alpine
+    restart: unless-stopped
+    ports:
+      - '${HTTPS_PORT:-8443}:8443'
+    networks: [default, fastapi]
+    environment:
+      ALLOWED_CIDRS: ${ALLOWED_CIDRS:-127.0.0.1/32,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}
+    volumes:
+      - ./proxy/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./proxy/40-vtc-allowlist.sh:/docker-entrypoint.d/40-vtc-allowlist.sh:ro
+    depends_on:
+      web:
+        condition: service_healthy
+      fastapi:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8081/healthz']
+      interval: 30s
+      timeout: 3s
+      retries: 3
+
+  web:
+    build:
+      context: ../..
+      dockerfile: infra/docker/web.Dockerfile
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8080/healthz']
+      interval: 30s
+      timeout: 3s
+      retries: 3
+
+  # FastAPI (T-101). The proxy sends only /api/v1/, /healthz, /readyz and /ws here.
+  fastapi:
+    build:
+      context: ../..
+      dockerfile: infra/docker/python.Dockerfile
+      args:
+        PACKAGE: vtc-api
+    restart: unless-stopped
+    # Migrations (T-102) run first as the table owner (MIGRATION_DATABASE_URL); a failed migration stops
+    # the container before it serves. The owner URL is unset before uvicorn: the app only gets vtc_app.
+    # Access lines come from the app's structlog JSON log (with request id), not uvicorn.
+    # Trust X-Forwarded-* from any peer: only the proxy can reach this port (`fastapi` network, no
+    # published port); web and worker cannot reach it to forge forwarded headers.
+    networks: [fastapi, data]
+    command:
+      - sh
+      - -c
+      - >-
+        DATABASE_URL="$$MIGRATION_DATABASE_URL" python -m vtc_api.db upgrade head &&
+        unset MIGRATION_DATABASE_URL VTC_APP_DB_PASSWORD &&
+        exec uvicorn vtc_api.main:app --host 0.0.0.0 --port 8000
+        --no-access-log --forwarded-allow-ips '*' --ws-max-size 65536
+    environment:
+      <<: *app-env
+      API_PORT: '8000'
+      MIGRATION_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-vtc}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in infra/compose/.env}@postgres:5432/${POSTGRES_DB:-vtc}
+      VTC_APP_DB_PASSWORD: ${VTC_APP_DB_PASSWORD:?set VTC_APP_DB_PASSWORD in infra/compose/.env} # migration 0002 sets it on vtc_app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      # TrustedHostMiddleware rejects 127.0.0.1 unless listed, so send the first ALLOWED_HOSTS name.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os,urllib.request as u; u.urlopen(u.Request('http://127.0.0.1:8000/healthz', headers={'Host': os.environ['ALLOWED_HOSTS'].split(',')[0].strip()}), timeout=2)"
+      interval: 30s
+      timeout: 3s
+      retries: 3
+
+  # Ingest worker (T-201): adapters, config reload, daily alert purge. Runtime role only, never migrates.
+  worker:
+    build:
+      context: ../..
+      dockerfile: infra/docker/python.Dockerfile
+      args:
+        PACKAGE: vtc-worker
+    restart: unless-stopped
+    command: ['python', '-m', 'vtc_worker']
+    # Worst case on stop: 5 s adapter stop + 5 s queue drain, above compose's 10 s default.
+    stop_grace_period: 15s
+    environment:
+      <<: *worker-env
+    depends_on:
+      fastapi:
+        condition: service_healthy # migrations applied (fastapi runs them before serving)
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      # The reconcile loop touches this file every WORKER_RECONCILE_INTERVAL_S (default 30 s).
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os,sys,time; sys.exit(time.time() - os.path.getmtime('/tmp/vtc-worker.heartbeat') > 90)"
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+  postgres:
+    image: postgis/postgis:16-3.5
+    networks: [default, data]
+    # postgis/postgis publishes amd64 only; Apple Silicon runs it emulated.
+    platform: linux/amd64
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-vtc}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in infra/compose/.env}
+      POSTGRES_DB: ${POSTGRES_DB:-vtc}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  redis:
+    image: redis:7-alpine
+    networks: [default, data]
+    restart: unless-stopped
+    # No password: reachable only on the internal compose network (no published port).
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+networks:
+  default:
+  fastapi: # proxy <-> fastapi only
+  data: # fastapi -> postgres/redis (also its egress; later outbound calls go via EGRESS_ALLOWLIST)
+
+volumes:
+  pgdata:
+  redisdata:

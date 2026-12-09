@@ -1,0 +1,44 @@
+[project]
+name = "vtc-api"
+version = "0.0.0"
+description = "FastAPI service."
+requires-python = ">=3.12"
+dependencies = [
+    "aiosqlite>=0.22.1",
+    "alembic>=1.20.1",
+    "argon2-cffi>=23.1",
+    "asyncpg>=0.32.0",
+    "cryptography>=51.0.1",
+    "fakeredis[lua]>=2.41.0",
+    "fastapi>=0.165.1",
+    "geoalchemy2>=0.21.0",
+    "httpx>=0.29.0",
+    "opentelemetry-exporter-otlp-proto-http>=1.46.1",
+    "opentelemetry-instrumentation-fastapi>=0.67b1",
+    "opentelemetry-instrumentation-httpx>=0.67b1",
+    "opentelemetry-instrumentation-redis>=0.67b1",
+    "opentelemetry-instrumentation-sqlalchemy>=0.67b1",
+    "opentelemetry-sdk>=1.46.1",
+    "prometheus-client>=0.26.0",
+    "pydantic-settings>=2.16.4",
+    "pyproj>=3.8.0",
+    "pyshp>=3.1.11",
+    "python-multipart>=0.0.34",
+    "redis>=8.2.0",
+    "shapely>=2.1",
+    "sqlalchemy[asyncio]>=2.1.9",
+    "structlog>=26.1.0",
+    "uvicorn[standard]>=0.55.0",
+    "websockets>=15",
+    "vtc-domain",
+]
+
+[project.scripts]
+vtc-admin = "vtc_api.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+vtc-domain = { workspace = true }

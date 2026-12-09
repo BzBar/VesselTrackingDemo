@@ -1,0 +1,143 @@
+name: CI
+
+on:
+  push:
+    branches: [develop, enterprise_test, main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Python (ruff, mypy, pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --all-packages --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+      - run: uv run pytest --cov=vtc_domain --cov=vtc_api --cov=vtc_worker --cov-report=xml
+      - run: uv run coverage report --include='*/vtc_domain/*' --fail-under=90
+      - run: uv run coverage report --include='*/vtc_api/*' --fail-under=70
+      - run: uv run coverage report --include='*/vtc_worker/*' --fail-under=80
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: python-coverage
+          path: coverage.xml
+          if-no-files-found: ignore
+
+  web:
+    name: Web (client freshness, eslint, prettier, tsc, build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - name: Cache pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm install --frozen-lockfile
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --all-packages --locked
+      - name: Generated API client is up to date
+        run: make gen-client && git diff --exit-code -- apps/web/src/api/schema.d.ts
+      - run: pnpm exec eslint .
+      - run: pnpm exec prettier --check .
+      - run: pnpm exec tsc --noEmit
+      - run: pnpm exec tsc -p apps/web --noEmit
+      - run: pnpm --filter @vtc/web test
+      - run: pnpm --filter @vtc/web build
+
+  images:
+    name: Images (build only, tagged by commit SHA)
+    if: github.event_name == 'push'
+    needs: [python, web]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # TODO(T-408): push to the registry once it is known, then promote this same SHA tag
+      # develop -> enterprise_test -> main without rebuilding (docs/branching.md).
+      - run: docker build -f infra/docker/web.Dockerfile -t vtc-web:${{ github.sha }} .
+      - run: >-
+          docker build -f infra/docker/python.Dockerfile
+          --build-arg PACKAGE=vtc-api --build-arg APP_VERSION=${{ github.sha }}
+          -t vtc-api:${{ github.sha }} .
+
+  e2e:
+    name: E2E smoke (Playwright against the dev compose stack)
+    needs: [python, web]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COMPOSE: docker compose -f infra/compose/compose.yml -f infra/compose/compose.dev.yml --env-file infra/compose/.env
+      E2E_ADMIN_EMAIL: e2e-admin@vtc.test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - name: Cache pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: make certs
+      # CI-only secrets, fresh per run, never echoed; `make up` adds VTC_APP_DB_PASSWORD the same way.
+      - name: Write CI env
+        run: |
+          rnd() { od -An -tx1 -N32 /dev/urandom | tr -d ' \n'; }
+          pg=$(rnd); session=$(rnd); key=$(openssl rand -base64 32 | tr '+/' '-_')
+          for v in "$pg" "$session" "$key"; do echo "::add-mask::$v"; done
+          printf 'POSTGRES_PASSWORD=%s\nSESSION_SECRET=%s\nSECRETS_KEY=%s\n' "$pg" "$session" "$key" \
+            > infra/compose/.env
+      - name: Start stack
+        run: |
+          make up
+          echo "::add-mask::$(grep '^VTC_APP_DB_PASSWORD=' infra/compose/.env | tail -n1 | cut -d= -f2-)"
+          $COMPOSE up -d --wait --wait-timeout 300
+      - name: Bootstrap admin (vtc-admin)
+        run: |
+          pw=$(od -An -tx1 -N24 /dev/urandom | tr -d ' \n')
+          echo "::add-mask::$pw"
+          echo "E2E_ADMIN_PASSWORD=$pw" >> "$GITHUB_ENV"
+          printf '%s\n' "$pw" | $COMPOSE exec -T fastapi vtc-admin create-admin --email "$E2E_ADMIN_EMAIL"
+      - run: make e2e
+      - name: Compose logs
+        if: failure()
+        run: $COMPOSE logs --no-color > compose.log 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/e2e/
+            compose.log
+          if-no-files-found: ignore
+      - name: Stop stack
+        if: always()
+        run: $COMPOSE down -v

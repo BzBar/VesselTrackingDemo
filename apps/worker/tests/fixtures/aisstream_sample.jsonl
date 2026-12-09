@@ -1,0 +1,2 @@
+{"MessageType": "ShipStaticData", "MetaData": {"MMSI": 567123456, "ShipName": "SEA PEARL"}, "Message": {"ShipStaticData": {"UserID": 567123456, "Name": "SEA PEARL@@@", "Type": 70, "Destination": "LAEM CHABANG@@", "CallSign": "HSAB@@@"}}}
+{"MessageType": "PositionReport", "MetaData": {"MMSI": 567123456, "ShipName": "SEA PEARL", "latitude": 13.1, "longitude": 100.9}, "Message": {"PositionReport": {"UserID": 567123456, "Sog": 12.3, "Cog": 87.0, "TrueHeading": 511, "Latitude": 13.1, "Longitude": 100.9, "NavigationalStatus": 0}}}

@@ -1,0 +1,268 @@
+{
+  "facilities": [
+    {
+      "id": "fac-erawan",
+      "name": "Erawan Central Complex",
+      "kind": "platform",
+      "lat": 9.12,
+      "lon": 101.36,
+      "operator": "PTTEP Energy"
+    },
+    {
+      "id": "fac-bongkot",
+      "name": "Bongkot North Platform",
+      "kind": "platform",
+      "lat": 8.05,
+      "lon": 102.31,
+      "operator": "PTTEP Energy"
+    },
+    {
+      "id": "fac-arthit",
+      "name": "Arthit Field CPP",
+      "kind": "platform",
+      "lat": 7.79,
+      "lon": 102.63,
+      "operator": "PTTEP Energy"
+    },
+    {
+      "id": "fac-benchamas",
+      "name": "Benchamas FPSO",
+      "kind": "platform",
+      "lat": 10.52,
+      "lon": 101.26,
+      "operator": "Chevron Thailand"
+    },
+    {
+      "id": "fac-pailin",
+      "name": "Pailin Processing Platform",
+      "kind": "platform",
+      "lat": 8.43,
+      "lon": 101.66,
+      "operator": "Chevron Thailand"
+    },
+    {
+      "id": "fac-songkhla-heli",
+      "name": "Songkhla Offshore Helibase",
+      "kind": "helibase",
+      "lat": 7.186,
+      "lon": 100.608,
+      "operator": "Thai Aviation Services"
+    },
+    {
+      "id": "fac-nst-heli",
+      "name": "Nakhon Si Thammarat Helibase",
+      "kind": "helibase",
+      "lat": 8.539,
+      "lon": 99.944,
+      "operator": "Bristow / SFS Thailand"
+    },
+    {
+      "id": "fac-utapao",
+      "name": "U-Tapao Aviation Hub",
+      "kind": "helibase",
+      "lat": 12.679,
+      "lon": 101.005,
+      "operator": "Eastern Heli Ops"
+    },
+    {
+      "id": "fac-laem-chabang",
+      "name": "Laem Chabang Deep Sea Port",
+      "kind": "port",
+      "lat": 13.076,
+      "lon": 100.883,
+      "operator": "Port Authority of Thailand"
+    },
+    {
+      "id": "fac-songkhla-port",
+      "name": "Songkhla Supply Base",
+      "kind": "port",
+      "lat": 7.224,
+      "lon": 100.585,
+      "operator": "ASB Offshore Marine"
+    }
+  ],
+  "geofences": [
+    {
+      "id": "gf-erawan-exclusion",
+      "name": "Erawan 12nm Exclusion Ring",
+      "description": "Critical safety buffer restricting non-contracted tankers & transit vessels around Erawan CPP.",
+      "geometry": {
+        "kind": "circle",
+        "center": [
+          9.12,
+          101.36
+        ],
+        "radiusNm": 12
+      },
+      "source": "preset",
+      "ruleType": "exclusion_breach",
+      "targetMode": "all",
+      "targetValues": [],
+      "severity": "critical",
+      "enabled": true,
+      "color": "#EF4444",
+      "style": {
+        "fill": true,
+        "fillOpacity": 0.15,
+        "weight": 2,
+        "dash": "solid"
+      }
+    },
+    {
+      "id": "gf-bongkot-heli-approach",
+      "name": "Bongkot Heli Approach Zone",
+      "description": "Logs offshore helicopter entry & exit inside the 18nm Bongkot/Arthit aviation sector.",
+      "geometry": {
+        "kind": "circle",
+        "center": [
+          8.05,
+          102.31
+        ],
+        "radiusNm": 18
+      },
+      "source": "preset",
+      "ruleType": "entry_exit",
+      "targetMode": "all",
+      "targetValues": [],
+      "severity": "info",
+      "enabled": true,
+      "color": "#06B6D4",
+      "style": {
+        "fill": true,
+        "fillOpacity": 0.15,
+        "weight": 2,
+        "dash": "solid"
+      }
+    },
+    {
+      "id": "gf-laem-chabang-speed",
+      "name": "Laem Chabang Approach Speed Limit",
+      "description": "Enforces 12.0 kt maximum vessel speed in the Upper Gulf port approach corridor.",
+      "geometry": {
+        "kind": "polygon",
+        "rings": [
+          [
+            [
+              12.82,
+              100.72
+            ],
+            [
+              13.12,
+              100.72
+            ],
+            [
+              13.12,
+              100.94
+            ],
+            [
+              12.82,
+              100.94
+            ],
+            [
+              12.82,
+              100.72
+            ]
+          ]
+        ]
+      },
+      "source": "preset",
+      "ruleType": "speed_limit",
+      "targetMode": "all",
+      "targetValues": [],
+      "maxSpeedKts": 12,
+      "severity": "warning",
+      "enabled": true,
+      "color": "#F59E0B",
+      "style": {
+        "fill": true,
+        "fillOpacity": 0.15,
+        "weight": 2,
+        "dash": "solid"
+      }
+    },
+    {
+      "id": "gf-songkhla-loiter",
+      "name": "Songkhla Supply Staging Box",
+      "description": "Flags supply vessels loitering inside the staging anchor box beyond threshold.",
+      "geometry": {
+        "kind": "polygon",
+        "rings": [
+          [
+            [
+              7.24,
+              100.64
+            ],
+            [
+              7.38,
+              100.64
+            ],
+            [
+              7.38,
+              100.78
+            ],
+            [
+              7.24,
+              100.78
+            ],
+            [
+              7.24,
+              100.64
+            ]
+          ]
+        ]
+      },
+      "source": "preset",
+      "ruleType": "loiter_limit",
+      "targetMode": "all",
+      "targetValues": [],
+      "maxLoiterMinutes": 0.15,
+      "severity": "warning",
+      "enabled": true,
+      "color": "#8B5CF6",
+      "style": {
+        "fill": true,
+        "fillOpacity": 0.15,
+        "weight": 2,
+        "dash": "solid"
+      }
+    }
+  ],
+  "sectors": [
+    {
+      "id": "gulf_offshore",
+      "label": "Gulf Offshore",
+      "center": [
+        9.15,
+        101.25
+      ],
+      "zoom": 7
+    },
+    {
+      "id": "upper_gulf",
+      "label": "Upper Gulf & Ports",
+      "center": [
+        12.95,
+        100.85
+      ],
+      "zoom": 9
+    },
+    {
+      "id": "songkhla_heli",
+      "label": "Songkhla Heliops",
+      "center": [
+        7.65,
+        101.4
+      ],
+      "zoom": 8
+    },
+    {
+      "id": "thailand_eez",
+      "label": "Full Thailand EEZ",
+      "center": [
+        11.6,
+        100.7
+      ],
+      "zoom": 6
+    }
+  ]
+}
